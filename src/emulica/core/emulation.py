@@ -1341,7 +1341,8 @@ class DisposeAct(Actuator):
                     module.properties['source'].lock.release(lock_rq)
                     report = Report(module.fullname(),
                                     'dispose-done',
-                                    date=self.env.now)
+                                    date=self.env.now,
+                                    params=request_cmd.how)
                     yield module.report_socket.put(report)
                     module.emit(Module.STATE_CHANGE_SIGNAL, None)
 
