@@ -1,4 +1,3 @@
-# -*- Mode: Python; coding: utf-8; indent-tabs-mode: nil; tab-width: 4 -*-
 ### BEGIN LICENSE
 # Copyright (C) 2013 Rémi Pannequin, Centre de Recherche en Automatique de Nancy remi.pannequin@univ-lorraine.fr
 # This program is free software: you can redistribute it and/or modify it 
@@ -20,9 +19,11 @@
 #if '_' not in dir(builtins):
 #    builtins._ = lambda x: x
 import gettext
+
 gettext.bindtextdomain('emulica', '/path/to/my/language/directory')
 
 import logging
+
 
 class NullHandler(logging.Handler):
     def emit(self, record):

@@ -19,16 +19,17 @@ properties in emulica.
 """
 
 import logging
-import random
+from typing import Callable, ClassVar
 
 from emulica.core import emulation
 
-logger = logging.getLogger('emulica.properties')
+logger = logging.getLogger("emulica.properties")
 
 import gettext
 
-gettext.textdomain('emulica')
+gettext.textdomain("emulica")
 _ = gettext.gettext
+
 
 class Registry(dict):
     """
@@ -77,8 +78,8 @@ class Registry(dict):
         dict.__init__(self)
         self.owner = owner
         self.rng = rng
-        self.displays = dict()
-        self.__ordered_display = list()
+        self.displays = {}
+        self.__ordered_display = []
         self.auto_eval = set()
 
     def __getitem__(self, name):
@@ -97,8 +98,10 @@ class Registry(dict):
 
     def notify_owner(self, prop_name):
         """Notify owner or parent of property change"""
-        if 'emit' in dir(self.owner):
-            self.owner.emit(emulation.Module.PROPERTIES_CHANGE_SIGNAL, prop_name, self.owner)
+        if "emit" in dir(self.owner):
+            self.owner.emit(
+                emulation.Module.PROPERTIES_CHANGE_SIGNAL, prop_name, self.owner
+            )
 
     def set_auto_eval(self, name, auto_eval=True):
         """Mark the property 'name' to be automatically evaluated"""
@@ -121,11 +124,13 @@ class Registry(dict):
             display_name -- the name to use in dialogs
         """
         if value is None:
-            if 'program_keyword' in dir(self.owner):
+            if "program_keyword" in dir(self.owner):
                 schema = self.owner.program_keyword
             else:
-                schema = list()
-            value = Display.default_value[display_type](self.owner.properties, name, schema)
+                schema = []
+            value = Display.default_value[display_type](
+                self.owner.properties, name, schema
+            )
         display_name = display_name or name
         self[name] = value
         display = Display(display_type, display_name)
@@ -158,18 +163,13 @@ class Registry(dict):
     def displayables(self):
         """return a list of (name, value, display) tuple of all the properties
         that have a display set."""
-        result = list()
+        result = []
         for name in self.__ordered_display:
             result.append((name, self[name], self.displays[name]))
         return result
 
-    def get(self, name):
-        """Return the value of the prop without evaluation"""
-        return dict.__getitem__(self, name)
-
     def evaluate(self, name, product=None):
-        """Resolve reference to other properties, and return the value.
-        """
+        """Resolve reference to other properties, and return the value."""
         return self.eval_expression(self.get(name), product)
 
     def eval_and_set(self, name, value, product=None):
@@ -182,21 +182,21 @@ class Registry(dict):
     def eval_expression(self, expr, product=None):
         """Evaluate expression expr"""
         if type(expr) == str:
-            context = dict()
-            context['rng'] = self.rng
-            if self.owner and 'model' in dir(self.owner):
-                context['model'] = self.owner.model
-            for (name, value) in self.items():
+            context = {}
+            context["rng"] = self.rng
+            if self.owner and "model" in dir(self.owner):
+                context["model"] = self.owner.model
+            for name, value in self.items():
                 context[name] = value
             if not product is None:
-                context['product'] = product
+                context["product"] = product
             result = eval(expr, globals(), context)
         else:
             result = expr
         return result
 
 
-class SetupMatrix(object):
+class SetupMatrix:
     """A Setup Matrix record setup times between programs.
 
     When requesting a setup time for a (initial -> final) transition
@@ -207,7 +207,8 @@ class SetupMatrix(object):
     Attributes:
         default_time -- default setup time when no setup data have been found
     """
-    def __init__(self, prop_registry, default_time=0, parent_prop_name='setup'):
+
+    def __init__(self, prop_registry, default_time=0, parent_prop_name="setup"):
         """Create a new instance of SetupMatrix
 
         Arguments:
@@ -215,11 +216,11 @@ class SetupMatrix(object):
         """
         self.registry = prop_registry
         assert type(parent_prop_name) == str
-        assert 'notify_owner' in dir(self.registry)
+        assert "notify_owner" in dir(self.registry)
         self.parent_prop_name = parent_prop_name
         self.default_time = default_time
-        self.__dest_default = dict()
-        self.__dest_prog = dict()
+        self.__dest_default = {}
+        self.__dest_prog = {}
 
     def add(self, initial_prog, final_prog, setup_time):
         """Add a new element in the matrix.
@@ -229,8 +230,8 @@ class SetupMatrix(object):
             final_prog -- the program at the end of the setup
             setup_time -- the setup delay
         """
-        if final_prog not in  self.__dest_prog:
-            self.__dest_prog[final_prog] = dict()
+        if final_prog not in self.__dest_prog:
+            self.__dest_prog[final_prog] = {}
         self.__dest_prog[final_prog][initial_prog] = setup_time
         self.registry.notify_owner(self.parent_prop_name)
 
@@ -251,21 +252,33 @@ class SetupMatrix(object):
             del self.__dest_prog[final_prog]
         self.registry.notify_owner(self.parent_prop_name)
 
-    def modify(self, initial_prog, final_prog, new_initial=None, new_final=None, new_time=None):
+    def modify(
+        self, initial_prog, final_prog, new_initial=None, new_final=None, new_time=None
+    ):
         """Change an entry in the setup matrix. If the change create a conflict..."""
-        #TODO: check for duplicate keys
+        # TODO: check for duplicate keys
         time = self.__dest_prog[final_prog][initial_prog]
-        if (new_initial and (not new_initial == initial_prog)) or (new_final and (not new_final == final_prog)):
+        if (new_initial and (new_initial != initial_prog)) or (
+            new_final and (new_final != final_prog)
+        ):
             initial = new_initial or initial_prog
             final = new_final or final_prog
-            logger.debug(_("changing setup: ({initial}, {final}) -> ({new_init}, {new_final})").format(initial=initial_prog,
-                                                                                                       final=final_prog,
-                                                                                                       new_init=initial,
-                                                                                                       new_final=final))
+            logger.debug(
+                _(
+                    "changing setup: ({initial}, {final}) -> ({new_init}, {new_final})"
+                ).format(
+                    initial=initial_prog,
+                    final=final_prog,
+                    new_init=initial,
+                    new_final=final,
+                )
+            )
             self.remove(initial_prog, final_prog)
             self.add(initial, final, time)
         if new_time:
-            logger.debug(_("changing setup time: {0:f}) -> {1:f}").format(time, new_time))
+            logger.debug(
+                _("changing setup time: {0:f}) -> {1:f}").format(time, new_time)
+            )
             self.__dest_prog[final_prog][initial_prog] = new_time
         self.registry.notify_owner(self.parent_prop_name)
 
@@ -282,7 +295,10 @@ class SetupMatrix(object):
         """
         if initial_prog == final_prog:
             return 0
-        if final_prog in self.__dest_prog and initial_prog in self.__dest_prog[final_prog]:
+        if (
+            final_prog in self.__dest_prog
+            and initial_prog in self.__dest_prog[final_prog]
+        ):
             expr = self.__dest_prog[final_prog][initial_prog]
         elif final_prog in self.__dest_default:
             expr = self.__dest_default[final_prog]
@@ -291,10 +307,9 @@ class SetupMatrix(object):
         return self.registry.eval_expression(expr)
 
     def items(self):
-        """Return a list of tuple of the form (initial, final, delay)
-        """
-        for (final, time_elt) in self.__dest_prog.items():
-            for (initial, delay) in time_elt.items():
+        """Return a list of tuple of the form (initial, final, delay)"""
+        for final, time_elt in self.__dest_prog.items():
+            for initial, delay in time_elt.items():
                 yield (initial, final, delay)
 
     def __len__(self):
@@ -320,7 +335,7 @@ class XTable(dict):
         """
         dict.__init__(self)
         self.registry = prop_registry
-        assert 'notify_owner' in dir(self.registry)
+        assert "notify_owner" in dir(self.registry)
         self.parent_prop_name = parent_prop_name
 
     def __setitem__(self, name, value):
@@ -344,26 +359,29 @@ class ProgramTable(XTable):
         XTable.__init__(self, prop_registry, parent_prop_name)
         self.program_keyword = schema
 
-    def add_program(self, name, delay, prog_transform=None, prog_resources=[]):
+    def add_program(self, name, delay, prog_transform=None, prog_resources=None):
         """Add a program in the program Table."""
+        if prog_resources is None:
+            prog_resources = []
         prog = Program(self.registry, delay, prog_resources)
-        #initialize transforms to default values
-        for (transf_name, display) in self.program_keyword:
-            prog.transform[transf_name] = Display.default_value[display.type](self.registry,
-                                                                              self.parent_prop_name, [])
-        if prog_transform and 'items' in dir(prog_transform):
-            for (transf_name, transf_value) in prog_transform.items():
-                if 'items' in dir(transf_value):
+        # initialize transforms to default values
+        for transf_name, display in self.program_keyword:
+            prog.transform[transf_name] = Display.default_value[display.type](
+                self.registry, self.parent_prop_name, []
+            )
+        if prog_transform and "items" in dir(prog_transform):
+            for transf_name, transf_value in prog_transform.items():
+                if "items" in dir(transf_value):
                     chg_table = ChangeTable(self.registry, self.parent_prop_name)
                     prog.transform[transf_name] = chg_table
-                    for (chg_name, chg_value) in transf_value.items():
+                    for chg_name, chg_value in transf_value.items():
                         chg_table[chg_name] = chg_value
                 else:
                     prog.transform[transf_name] = transf_value
         self[name] = prog
 
 
-class Program(object):
+class Program:
     """A program represents a transformation to apply on a product,
     and a transformation time. time can be either a numeric value, or
     a string containing a python expression that evaluate to a time.
@@ -378,7 +396,8 @@ class Program(object):
         time_law -- a python expression used to evaluate the delay (may be
                     a float, int, or an expression calling random or rng)
     """
-    def __init__(self, prop_registry, time=0.0, resources=[]):
+
+    def __init__(self, prop_registry, time=0.0, resources=None):
         """Create a new instance of a Program
 
         Arguments:
@@ -386,9 +405,11 @@ class Program(object):
             time -- the program duration (default = 0.0). It can be either a number, or an evaluable string.
             resources -- a list of resources that the program  execution require (default [])
         """
+        if resources is None:
+            resources = []
         self.registry = prop_registry
         self.time_law = time
-        self.transform = XTable(self.registry, 'program_table')
+        self.transform = XTable(self.registry, "program_table")
         self.resources = resources
 
     def time(self, product=None):
@@ -399,22 +420,25 @@ class Program(object):
 
     def is_evaluable(self):
         """Return True if time_law is evaluable"""
-        class DumbProduct(object):
+
+        class DumbProduct:
             """used to test whether expression evauatio would work."""
+
             def __getitem__(self, value):
                 return 1
+
         product = DumbProduct()
         try:
             eval_value = self.registry.eval_expression(self.time_law, product)
         except:
-            logger.exception(_("could not evaluate expression {0}").format(self.time_law))
+            logger.exception(
+                _("could not evaluate expression {0}").format(self.time_law)
+            )
             return False
-        if not type(eval_value) == str:
-            return True
-        return False
+        return type(eval_value) != str
 
 
-class Display(object):
+class Display:
     """
     display_name -- the localized name that should be used to display
                             this property
@@ -443,29 +467,35 @@ class Display(object):
     PHYSICAL_PROPERTIES_LIST = 10
     """a set of physical properties, and the associated value"""
 
-    type_names = {REFERENCE: _("Module"),
-                  VALUE: _("String"),
-                  BOOL_VALUE: _("Boolean"),
-                  INT: _("Integer"),
-                  FLOAT: _("Float"),
-                  REFERENCE_LIST: _("List of modules"),
-                  PROGRAM_TABLE: _("Program table"),
-                  SETUP: _("Setup table"),
-                  EVALUABLE: _("Evaluable string"),
-                  PHYSICAL_PROPERTIES_LIST: _("List of physical properties")}
+    type_names: ClassVar[dict[int, str]] = {
+        REFERENCE: _("Module"),
+        VALUE: _("String"),
+        BOOL_VALUE: _("Boolean"),
+        INT: _("Integer"),
+        FLOAT: _("Float"),
+        REFERENCE_LIST: _("List of modules"),
+        PROGRAM_TABLE: _("Program table"),
+        SETUP: _("Setup table"),
+        EVALUABLE: _("Evaluable string"),
+        PHYSICAL_PROPERTIES_LIST: _("List of physical properties"),
+    }
 
-    default_value = {REFERENCE: lambda reg, name, schema: None,
-                     VALUE: lambda reg, name, schema: str(),
-                     BOOL_VALUE: lambda reg, name, schema: bool(),
-                     INT: lambda reg, name, schema: int(),
-                     FLOAT: lambda reg, name, schema: float(),
-                     REFERENCE_LIST: lambda reg, name, schema: list(),
-                     PROGRAM_TABLE: lambda reg, name, schema: ProgramTable(reg, name, schema),
-                     SETUP: lambda reg, name, schema: SetupMatrix(reg, 0, name),
-                     EVALUABLE: lambda reg, name, schema: str(),
-                     PHYSICAL_PROPERTIES_LIST: lambda reg, name, schema: ChangeTable(reg, name)}
+    default_value: ClassVar[dict[int, Callable]] = {
+        REFERENCE: lambda reg, name, schema: None,
+        VALUE: lambda reg, name, schema: "",
+        BOOL_VALUE: lambda reg, name, schema: False,
+        INT: lambda reg, name, schema: 0,
+        FLOAT: lambda reg, name, schema: 0.0,
+        REFERENCE_LIST: lambda reg, name, schema: [],
+        PROGRAM_TABLE: lambda reg, name, schema: ProgramTable(reg, name, schema),
+        SETUP: lambda reg, name, schema: SetupMatrix(reg, 0, name),
+        EVALUABLE: lambda reg, name, schema: "",
+        PHYSICAL_PROPERTIES_LIST: lambda reg, name, schema: ChangeTable(reg, name),
+    }
 
-    def __init__(self, prop_type, display_name=None, lower_bound=0, upper_bound=2000000):
+    def __init__(
+        self, prop_type, display_name=None, lower_bound=0, upper_bound=2000000
+    ):
         """Create an new instance of a ModuleProperty
 
         Arguments:
@@ -480,7 +510,7 @@ class Display(object):
             self.type = prop_type
         else:
             self.type = getattr(self, prop_type)
-            #self.logger.warning("")
+            # self.logger.warning("")
         self.lower = lower_bound
         self.upper = upper_bound
 

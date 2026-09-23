@@ -51,6 +51,7 @@ Exceptions:
     EmulicaError -- Raised when an excecution occurs during emulation
 
 """
+
 from __future__ import annotations
 
 import copy
@@ -58,18 +59,18 @@ import logging
 import random
 from abc import ABC, abstractmethod
 from collections.abc import Generator
-from typing import ClassVar, Optional, Union
+from typing import ClassVar, Generic, TypeVar
 
 import simpy
 
 from . import properties
 from .plot import Monitor
 
-logger = logging.getLogger('emulica.emulation')
+logger = logging.getLogger("emulica.emulation")
 
 import gettext
 
-gettext.textdomain('emulica')
+gettext.textdomain("emulica")
 _ = gettext.gettext
 
 
@@ -111,29 +112,31 @@ class Module:
             cb(name, module, data)
     """
 
-    STATE_CHANGE_SIGNAL = 'state-changed'
-    PROPERTIES_CHANGE_SIGNAL = 'property-changed'
-    NAME_CHANGE_SIGNAL = 'name-changed'
+    STATE_CHANGE_SIGNAL = "state-changed"
+    PROPERTIES_CHANGE_SIGNAL = "property-changed"
+    NAME_CHANGE_SIGNAL = "name-changed"
 
     def __init__(self, model, name):
         """Create a new instance of Module."""
         self.model = model
         self.name = name
         self.properties = properties.Registry(self, self.model.rng)
-        self.__listeners = {Module.STATE_CHANGE_SIGNAL: {},
-                            Module.PROPERTIES_CHANGE_SIGNAL: {},
-                            Module.NAME_CHANGE_SIGNAL: {}}
+        self.__listeners = {
+            Module.STATE_CHANGE_SIGNAL: {},
+            Module.PROPERTIES_CHANGE_SIGNAL: {},
+            Module.NAME_CHANGE_SIGNAL: {},
+        }
         self.accept_observer = True
         self.__multiplier = None
         self.report_socket = None
         self.request_socket = None
-    
+
     def fullname(self) -> str:
         """Return the module fully qualified name, of the form
         'submodel1.submodel2.module', or 'module2' or 'submodel1.submodel2'"""
         if self.model.is_main:
             return self.name
-        return f'{self.model.fullname()}.{self.name}'
+        return f"{self.model.fullname()}.{self.name}"
 
     def is_model(self) -> bool:
         """Return True if this module is a model.
@@ -157,12 +160,15 @@ class Module:
         if new_name in self.model.modules:
             raise EmulicaError(
                 self,
-                _(f"Cannot rename module {self.name} in {new_name}: there is already a module of this name."))
+                _(
+                    "Cannot rename module {name} in {new_name}: there is already a module of this name."
+                ).format(name=self.name, new_name=new_name),
+            )
         else:
             del self.model.modules[self.name]
             self.name = new_name
             self.model.modules[self.name] = self
-            self.emit('name-changed', self.name, self)
+            self.emit("name-changed", self.name, self)
 
     def create_report_socket(self, multiple_observation=False):
         """Create a new Store object in which reports from the module will be put
@@ -185,7 +191,10 @@ class Module:
         if not self.accept_observer:
             raise EmulicaError(
                 self,
-                _("A new request_socket must be created, but there is already one, and the multiple_observation parameter was not set to True"))
+                _(
+                    "A new request_socket must be created, but there is already one, and the multiple_observation parameter was not set to True"
+                ),
+            )
         if not multiple_observation:
             self.accept_observer = False
             return self.report_socket
@@ -210,7 +219,10 @@ class Module:
         if not self.accept_observer:
             raise EmulicaError(
                 self,
-                _("A new request_socket must be created, but there is already one, and the multiple_observation parameter was not set to True"))
+                _(
+                    "A new request_socket must be created, but there is already one, and the multiple_observation parameter was not set to True"
+                ),
+            )
         if self.__multiplier is None:
             self.__multiplier = EventMultiplier(self.get_sim(), self.report_socket)
             self.get_sim().process(self.__multiplier.run())
@@ -233,10 +245,10 @@ class Module:
         """Trigger a signal."""
         # TODO fix this...
         # to prevent bug when deepcopying modules
-        if not '_Module__listeners' in dir(self):
+        if not "_Module__listeners" in dir(self):
             return
-        for (handler, cb_args) in self.__listeners[signal].items():
-            handler(*(args+cb_args))
+        for handler, cb_args in self.__listeners[signal].items():
+            handler(*(args + cb_args))
 
     def register_signal(self, signal_name):
         """Register a new signal."""
@@ -251,8 +263,7 @@ class Module:
         self.properties[name] = value
 
     def current_time(self):
-        """Return the simulation current time, by queriying the model
-        """
+        """Return the simulation current time, by queriying the model"""
         return self.model.current_time()
 
     def get_sim(self):
@@ -282,11 +293,12 @@ class Model(Module):
     """
 
     def __init__(
-            self,
-            parent: Optional['Model'] = None,
-            name='main',
-            path: str | None = None,
-            step=False):
+        self,
+        parent: Model | None = None,
+        name="main",
+        path: str | None = None,
+        step=False,
+    ):
         """Initialize the discrete-events simulation core, and activate all
         modules. if it is not specified, seeding is made from system time or
         from a random source.
@@ -303,8 +315,8 @@ class Model(Module):
         else:
             self.rng = parent.rng
             Module.__init__(self, parent, name)
-        self.register_signal('module-added')
-        self.register_signal('module-removed')
+        self.register_signal("module-added")
+        self.register_signal("module-removed")
         self.modules = {}
         self.control_classes = []
         self.control_system = []
@@ -314,7 +326,7 @@ class Model(Module):
             self.products = parent.products
             # if not path:
             #    logger.warning(_("a default path will be used"))
-            self.path = path or f'{name}.emu'
+            self.path = path or f"{name}.emu"
             self.model.register_emulation_module(self)
         else:
             self.__next_pid = 1
@@ -345,12 +357,17 @@ class Model(Module):
             return None
         if name == self.name:
             return self
-        names = name.split('.', 1)
+        names = name.split(".", 1)
         if len(names) == 1:
             if self.is_model():
                 return self.modules[names[0]]
             else:
-                raise EmulicaError(self, _("""Invalid module name: {0}. Not present in model""").format(name))
+                raise EmulicaError(
+                    self,
+                    _("""Invalid module name: {0}. Not present in model""").format(
+                        name
+                    ),
+                )
         else:
             submodel = self.modules[names[0]]
             return submodel.get_module(names[1])
@@ -362,12 +379,17 @@ class Model(Module):
             return False
         if name == self.name:
             return True
-        names = name.split('.', 1)
+        names = name.split(".", 1)
         if len(names) == 1:
             if self.is_model():
                 return names[0] in self.modules
             else:
-                raise EmulicaError(self, _("""Invalid module name: {0}. Not present in model""").format(name))
+                raise EmulicaError(
+                    self,
+                    _("""Invalid module name: {0}. Not present in model""").format(
+                        name
+                    ),
+                )
         else:
             submodel = self.modules[names[0]]
             return submodel.has_module(names[1])
@@ -378,7 +400,7 @@ class Model(Module):
 
     def apply_inputs(self):
         """apply inputs list"""
-        for (name, (mod_name, prop_name)) in self.inputs.items():
+        for name, (mod_name, prop_name) in self.inputs.items():
             # add a property in the module
             module = self.get_module(mod_name)
             assert module is not None
@@ -390,13 +412,14 @@ class Model(Module):
             module.properties.set_auto_eval(prop_name)
 
     def emulate(
-            self,
-            until,
-            rt=False,
-            callback=lambda: None,
-            step=1.,
-            seed=None,
-            rt_factor: float = 1.):
+        self,
+        until,
+        rt=False,
+        callback=lambda: None,
+        step=1.0,
+        seed=None,
+        rt_factor: float = 1.0,
+    ):
         """Wrap SimPy simulate method. At the end of the simulation, trace are
         flushed.
 
@@ -414,13 +437,17 @@ class Model(Module):
         if not self.is_main:
             raise EmulicaError(
                 self,
-                _("""Submodels cannot use this method. Only the top level model can be executed."""))
+                _(
+                    """Submodels cannot use this method. Only the top level model can be executed."""
+                ),
+            )
         self.until = until
         self.clear(rt, rt_factor)
         assert self.sim
         if seed:
             self.rng.seed(seed)
         if step:
+
             class Timer:
                 def __init__(self, sim):
                     self.sim = sim
@@ -431,21 +458,21 @@ class Model(Module):
                     while self.sim.now < until:
                         yield self.sim.timeout(sd)
                         callback()
+
             timer_process = Timer(self.sim)
             self.sim.process(timer_process.run(step, until))
-            term_ev = self.sim.any_of((self.root_event,
-                                       self.sim.timeout(until)))
+            term_ev = self.sim.any_of((self.root_event, self.sim.timeout(until)))
             self.sim.run(until=term_ev)
         else:
             self.sim.run(until=until)
         for mod in self.modules.values():
-            if 'record_end' in dir(mod):
+            if "record_end" in dir(mod):
                 mod.record_end()
         for p in self.products.values():
             if p.is_active():
                 p.dispose()
 
-    def clear(self, rt=False, factor: float = 1.):
+    def clear(self, rt=False, factor: float = 1.0):
         """Clear the model."""
         # init of SimPy
         # if in real-time mode, initialize environment as
@@ -463,7 +490,7 @@ class Model(Module):
         # modules activation
         self.initialize()
         for mod in self.module_list():
-            if 'initialize' in dir(mod):
+            if "initialize" in dir(mod):
                 mod.initialize()
 
     def stop(self):
@@ -471,7 +498,10 @@ class Model(Module):
         if not self.is_main:
             raise EmulicaError(
                 self,
-                _("""Submodels cannot use this method. Only the top level model can be executed."""))
+                _(
+                    """Submodels cannot use this method. Only the top level model can be executed."""
+                ),
+            )
         assert self.sim
         logger.info(_("simulation stopped at t={0}").format(self.sim.now))
         # stop simulation
@@ -485,7 +515,7 @@ class Model(Module):
             return pid
         return self.model.next_pid()
 
-    def register_control(self, control_class, pem_name='run', pem_args=None):
+    def register_control(self, control_class, pem_name="run", pem_args=None):
         """activate and register in the model a list of control Classes.
 
         Arguments:
@@ -515,26 +545,29 @@ class Model(Module):
         if name in self.modules:
             raise EmulicaError(
                 self,
-                _("""Cannot create module {0}: there is already a module of this name""").format(name))
+                _(
+                    """Cannot create module {0}: there is already a module of this name"""
+                ).format(name),
+            )
         # if name is main, throw an exception
-        if name == 'main':
+        if name == "main":
             raise EmulicaError(self, _("'main' is a reserved name"))
         self.modules[name] = module
         if module.is_model():
             module.apply_inputs()
         logger.debug(f"module {module.name} added to the model")
-        self.emit('module-added', self, module)
+        self.emit("module-added", self, module)
 
     def unregister_emulation_module(self, name):
         """Remove an emulation module from the model. If the module is not
         private, cascade unregister to submodels. If there is no modules of
         this name, do nothing.
         """
-        names = name.split('.', 1)
+        names = name.split(".", 1)
         if len(names) == 1:
             module = self.modules[names[0]]
             del self.modules[names[0]]
-            self.emit('module-removed', self, module)
+            self.emit("module-removed", self, module)
         else:
             submodel = self.modules[names[0]]
             submodel.unregister_emulation_module(names[1])
@@ -542,15 +575,16 @@ class Model(Module):
     def insert_request(self, request):
         """insert the request in the model"""
         if self.sim is None:
-            raise EmulicaError(
-                self,
-                _("simulation environment is not initialized"))
-        
+            raise EmulicaError(self, _("simulation environment is not initialized"))
+
         class Dispatcher:
             def run(self, request, receiver):
                 """P.E.M. : put the request in the receiver queue and finish"""
                 yield receiver.request_socket.put(request)
-        logger.info(_(f"inserting request for module {request.who}"))
+
+        logger.info(
+            _("inserting request for module {request.who}").format(request=request)
+        )
         receiver = self.get_module(request.who)
         insert_process = Dispatcher()
         self.sim.process(insert_process.run(request, receiver))
@@ -561,15 +595,21 @@ class Model(Module):
         # Module.initialize(self)
         Module.initialize(self)
         # activate control processes
-        for (control_class, pem, args) in self.control_classes:
+        for control_class, pem, args in self.control_classes:
             process = control_class()
-            logger.info(_(f"registering control process (class {process})"))
+            logger.info(
+                _("registering control process (class {process})").format(
+                    process=process
+                )
+            )
             pem = getattr(process, pem)
             process.sim = self.get_sim()
             self.get_sim().process(pem(*args))
             self.control_system.append(process)
-        for (pem, args) in self.control_func:
-            logger.info(_(f"registering control process (function {pem})"))
+        for pem, args in self.control_func:
+            logger.info(
+                _("registering control process (function {pem})").format(pem=pem)
+            )
             self.get_sim().process(pem(*args))
             self.control_system.append(pem)
 
@@ -579,7 +619,7 @@ class Model(Module):
     def current_time(self):
         if self.is_main:
             if self.sim is None:
-                logger.warning('no simulation instance')
+                logger.warning("no simulation instance")
                 return 0
             return self.get_sim().now
         return Module.current_time(self)
@@ -593,20 +633,22 @@ class Model(Module):
 
     def clone(self):
         """Return a clone of this model"""
-        clone = Model()
-        
+        _clone = Model()
+        # TODO
+
     def top_level(self):
         if self.is_main:
             return self
         else:
             return self.model.top_level()
-        
+
 
 class EventMultiplier:
     """
     An EventMultiplier is used internally to enable several client to get
     Report from a module.
     """
+
     def __init__(self, sim, source_socket):
         """Create a new instance of a EventMultiplier.
         Arguments:
@@ -665,7 +707,7 @@ class Product:
     done on the component.
     """
 
-    def __init__(self, model, pid=0, product_type='defaultType'):
+    def __init__(self, model, pid=0, product_type="defaultType"):
         """Create a new product with its product identifier given from
         parameter 'pid', and its type from parameter 'product_type'
         If 'pid' as already been given to another product or is defaulted,
@@ -681,7 +723,9 @@ class Product:
             EmulicaError, if the pid has already been given to another product
         """
         if not pid == 0 and pid in model.products:
-            raise EmulicaError(model, _("product ID {0} has already been used").format(pid))
+            raise EmulicaError(
+                model, _("product ID {0} has already been used").format(pid)
+            )
         while pid == 0 or pid in model.products:
             pid = model.next_pid()
         self.pid = pid
@@ -701,7 +745,11 @@ class Product:
         self.shape_history = []
         self.composition_history = []
         self.__active = True
-        logger.info(_(f"product {self.pid} created at {self.create_time}"))
+        logger.info(
+            _("product {pid} created at {time}").format(
+                pid=self.pid, time=self.create_time
+            )
+        )
 
     def record_position(self, space):
         """
@@ -738,46 +786,60 @@ class Product:
         """
         if self.__active:
             self.dispose_time = self.model.current_time()
-            logger.info(_("product {pid} disposed at {time}").format(pid=self.pid,
-                                                                     time=self.dispose_time))
+            logger.info(
+                _("product {pid} disposed at {time}").format(
+                    pid=self.pid, time=self.dispose_time
+                )
+            )
             self.__active = False
             for child in self.components.values():
                 child.dispose()
         else:
-            logger.warning(_("""warning, not disposing product {pid} at {time}: not active""").format(pid=self.pid, time=self.model.current_time()))
+            logger.warning(
+                _(
+                    """warning, not disposing product {pid} at {time}: not active"""
+                ).format(pid=self.pid, time=self.model.current_time())
+            )
 
-    def assemble(self, component, actuator, key=''):
+    def assemble(self, component, actuator, key=""):
         """
         Aggregate another product (the 'component') with this one, if parameter
         'key' is specified, it can be used to find back the component (e.g. in
         a disassembing process). By default, the key is the number of the added
         component (first is 0).
         """
-        self.composition_history.append((self.model.current_time(), actuator, component.pid))
-        if '.' in key:
-            (head, remain) = key.split('.', 1)
+        self.composition_history.append(
+            (self.model.current_time(), actuator, component.pid)
+        )
+        if "." in key:
+            head, remain = key.split(".", 1)
         else:
             head = key
-            remain = ''
+            remain = ""
         if head not in self.components:
             self.components[head] = component
         else:
             self.components[head].assemble(component, actuator, remain)
 
-    def disassemble(self, key=''):
+    def disassemble(self, key=""):
         """Disagregate a composite product. Return a component by its key. If no
         key are specified, the component with the bigest key is returned (LIFO
         order).
         """
-        if '.' in key:
-            (head, remain) = key.split('.', 1)
+        if "." in key:
+            head, remain = key.split(".", 1)
         else:
             head = key
             remain = None
 
         if head not in self.components:
             # warning, requisted component does *not* exist
-            raise EmulicaError(self.model, _("no component named {key} inside product {p_id}, type {p_type}").format(key=key, p_id=self.pid, p_type=self.product_type))
+            raise EmulicaError(
+                self.model,
+                _(
+                    "no component named {key} inside product {p_id}, type {p_type}"
+                ).format(key=key, p_id=self.pid, p_type=self.product_type),
+            )
         component = self.components[head]
         if remain:
             # search no finished, recursive call
@@ -799,8 +861,7 @@ class Product:
         return self.__active
 
     def all_components(self):
-        """Return a list of all products that have the current product as ancestor.
-        """
+        """Return a list of all products that have the current product as ancestor."""
         result = []
         for c in self.components.values():
             result.append(c)
@@ -823,7 +884,9 @@ class Request:
         why -- a human-readable comment string
     """
 
-    def __init__(self, actor, action, location=None, date=None, comment='', params=None):
+    def __init__(
+        self, actor, action, location=None, date=None, comment="", params=None
+    ):
         """
         Create a new instance of a Request
 
@@ -847,9 +910,9 @@ class Request:
 
     def __repr__(self):
         """Return a human-readable string representation of a Request"""
-        s = _("Request {what} to {who} at t={when}").format(what=self.what,
-                                                            who=self.who,
-                                                            when=self.when)
+        s = _("Request {what} to {who} at t={when}").format(
+            what=self.what, who=self.who, when=self.when
+        )
         opt_param = []
         if self.how:
             opt_param.append(_("parameters={0}").format(str(self.how)))
@@ -858,14 +921,14 @@ class Request:
         if self.why:
             opt_param.append(_("comment={0}").format(self.why))
         if opt_param:
-            return "{0} ({1})".format(s, ", ".join(opt_param))
+            return f"{s} ({', '.join(opt_param)})"
         return s
 
     def __eq__(self, other):
         """Test whether two reports or request are equals.
         They are considered equals if all their field are.
         """
-        for i in ['who', 'what', 'when', 'where', 'how', 'why']:
+        for i in ["who", "what", "when", "where", "how", "why"]:
             if not getattr(self, i) == getattr(other, i):
                 return False
         return True
@@ -885,14 +948,10 @@ class Report:
             as who in most cases)
         why -- a human-readable comment string
     """
+
     def __init__(
-            self,
-            source,
-            event,
-            location=None,
-            date=None,
-            comment='',
-            params=None):
+        self, source, event, location=None, date=None, comment="", params=None
+    ):
         """Create a new instance of a Request
         Arguments:
             source -- the module that emit the report (who)
@@ -913,16 +972,16 @@ class Report:
         """Test whether two reports or request are equals.
         They are considered equals if all their field are.
         """
-        for i in ['who', 'what', 'when', 'where', 'how', 'why']:
+        for i in ["who", "what", "when", "where", "how", "why"]:
             if not getattr(self, i) == getattr(other, i):
                 return False
         return True
 
     def __repr__(self):
         """Return a human-readable string representation of a Report"""
-        s = _("Report {what} from {who} at t={when}").format(what=self.what,
-                                                             who=self.who,
-                                                             when=self.when)
+        s = _("Report {what} from {who} at t={when}").format(
+            what=self.what, who=self.who, when=self.when
+        )
         opt_param = []
         if self.how:
             opt_param.append(_("parameters={0}").format(str(self.how)))
@@ -931,7 +990,7 @@ class Report:
         if self.why is not None and self.why:
             opt_param.append(_("comment={0}").format(self.why))
         if opt_param:
-            return "{0} ({1})".format(s, ", ".join(opt_param))
+            return f"{s} ({', '.join(opt_param)})"
         return s
 
 
@@ -940,6 +999,7 @@ class Resource(Module):
     Main use case is when executing a program require to request a resource
     shared amongs other program.
     """
+
     def __init__(self, model, name):
         Module.__init__(self, model, name)
         model.register_emulation_module(self)
@@ -957,16 +1017,19 @@ class Resource(Module):
         return self.__resource.release(request)
 
 
-class ModuleProcess(ABC):
+T = TypeVar("T")
+
+
+class ModuleProcess(ABC, Generic[T]):
     """Abstract base class from the actual process execution objects, used by
     all actuators."""
+
     def __init__(self, sim):
         self.env = sim
 
     @abstractmethod
-    def run(self, module: Module) -> Generator[simpy.Event, Report | Request, None]:
+    def run(self, module: T) -> Generator[simpy.Event, Report | Request, None]:
         """This should not be called directly"""
-        pass
 
 
 class Actuator(Module):
@@ -978,12 +1041,13 @@ class Actuator(Module):
         trace -- execution trace. A list of tupple of the form '(begin, end, state)'
         performance_ratio -- a positive float that represent the performance ratio
     """
+
     def __init__(self, model: Model, name: str, module_proc_class: type[ModuleProcess]):
         """Create an Actuator."""
         Module.__init__(self, model, name)
         self.trace = []
         self.__rec = []
-        self.performance_ratio = 1.
+        self.performance_ratio = 1.0
         self.must_interrupt = False
         self.process_class = module_proc_class
 
@@ -999,7 +1063,7 @@ class Actuator(Module):
         """Record the end of a state. If the optional parameter state is
         specified, the first record of this state is ended. If not specified,
         the first record of the stack is ended"""
-        if not len(self.__rec) == 0:
+        if len(self.__rec) != 0:
             if state:
                 i = len(self.__rec) - 1
                 while self.__rec[i][1] != state and i >= 0:
@@ -1009,7 +1073,7 @@ class Actuator(Module):
             else:
                 rec = self.__rec.pop()
             self.trace.append((rec[0], self.model.current_time(), rec[1]))
-        self.emit(Module.STATE_CHANGE_SIGNAL, 'idle')
+        self.emit(Module.STATE_CHANGE_SIGNAL, "idle")
         # else : throw exception
 
     def initialize(self):
@@ -1019,13 +1083,13 @@ class Actuator(Module):
         self.trace = []
         self.__rec = []
         # reset perf ratio
-        self.performance_ratio = 1.
+        self.performance_ratio = 1.0
         ## this resource is used to apply faillures on an actuation process
         self.resource = simpy.Resource(env=self.get_sim())
         # ModuleProcess is defined in sub-classes
         self.process = self.process_class(sim=self.get_sim())
         self.action = self.get_sim().process(self.process.run(self))
-        self.emit(Module.STATE_CHANGE_SIGNAL, 'idle')
+        self.emit(Module.STATE_CHANGE_SIGNAL, "idle")
 
     def degrade(self, ratio, caller):
         """Degrade or restore performance of an actuator, by multipling its
@@ -1035,7 +1099,7 @@ class Actuator(Module):
         if self.must_interrupt:
             self.action.interrupt()
 
-    def add_program(self, name, delay, prog_transform=None, prog_resources=[]):
+    def add_program(self, name, delay, prog_transform=None, prog_resources=None):
         """Add a program to the actuator's program_table.
         If the actuator is a createAct or a DisposeAct, that don't have program
         tables, an exception is risen.
@@ -1043,19 +1107,22 @@ class Actuator(Module):
         the given resource(s) to be run. By default this parameyter is an empty
         list.
         """
-        if 'program_table' in self.properties.keys():
-            self.properties['program_table'].add_program(name,
-                                                         delay,
-                                                         prog_transform,
-                                                         prog_resources)
+        if prog_resources is None:
+            prog_resources = []
+        if "program_table" in self.properties:
+            self.properties["program_table"].add_program(
+                name, delay, prog_transform, prog_resources
+            )
         else:
             logger.warning(
-                _("""Can not add programs to actuator without program tables (create and dispose actuators)"""))
+                _(
+                    """Can not add programs to actuator without program tables (create and dispose actuators)"""
+                )
+            )
 
 
 class EmptyModule(Module):
-    """Empty module. Just to be able to have an address, and get requests
-    """
+    """Empty module. Just to be able to have an address, and get requests"""
 
     def __init__(self, model, name):
         Module.__init__(self, model, name)
@@ -1068,15 +1135,15 @@ class EmptyModule(Module):
         # self.action = self.get_sim().process(self.process.run(self))
 
     # class ModuleProcess:
-        # def __init__(self, sim):
-            # self.env = sim
+    # def __init__(self, sim):
+    # self.env = sim
 
-        # def run(self, module):
-            # logger.info(_("""Launching module {0}.""".format(module.name)))
-            # while True:
-                # request_cmd = yield module.request_socket.get()
-                # logger.info(request_cmd)
-                # yield module.report_socket.put(request_cmd)
+    # def run(self, module):
+    # logger.info(_("""Launching module {0}.""".format(module.name)))
+    # while True:
+    # request_cmd = yield module.request_socket.get()
+    # logger.info(request_cmd)
+    # yield module.report_socket.put(request_cmd)
 
 
 class Failure(Module):
@@ -1095,30 +1162,28 @@ class Failure(Module):
         repeat -- boolean, True if the Failure repeats
     """
 
-    request_params = []
+    request_params: ClassVar[list[str]] = []
 
-    def __init__(self, model, name, mtbf=None, mttr=None, actuators=[]):
-        """Instanciate a new Failure object
-        """
+    def __init__(self, model, name, mtbf=None, mttr=None, actuators=None):
+        """Instanciate a new Failure object"""
+        if actuators is None:
+            actuators = []
         Module.__init__(self, model, name)
-        self.properties.add_with_display('process_list',
-                                         properties.Display.REFERENCE_LIST,
-                                         actuators,
-                                         _("Processes"))
         self.properties.add_with_display(
-            'mtbf',
-            properties.Display.EVALUABLE, mtbf, _("MTBF"))
+            "process_list", properties.Display.REFERENCE_LIST, actuators, _("Processes")
+        )
         self.properties.add_with_display(
-            'mttr',
-            properties.Display.EVALUABLE, mttr, _("MTTR"))
+            "mtbf", properties.Display.EVALUABLE, mtbf, _("MTBF")
+        )
         self.properties.add_with_display(
-            'degradation',
-            properties.Display.FLOAT,
-            0.,
-            _("Performance Degradation"))
+            "mttr", properties.Display.EVALUABLE, mttr, _("MTTR")
+        )
         self.properties.add_with_display(
-            'repeat',
-            properties.Display.BOOL_VALUE, True, _("Repeat"))
+            "degradation", properties.Display.FLOAT, 0.0, _("Performance Degradation")
+        )
+        self.properties.add_with_display(
+            "repeat", properties.Display.BOOL_VALUE, True, _("Repeat")
+        )
         self.model.register_emulation_module(self)
 
     def get_mtbf(self):
@@ -1126,9 +1191,9 @@ class Failure(Module):
         representing a probability distribution, or else, its value
         """
         try:
-            value = self.properties.evaluate('mtbf')
+            value = self.properties.evaluate("mtbf")
         except TypeError:
-            value = self.properties['mtbf']
+            value = self.properties["mtbf"]
         return value
 
     def get_mttr(self):
@@ -1136,9 +1201,9 @@ class Failure(Module):
         representing a probability distribution, or else, its value
         """
         try:
-            value = self.properties.evaluate('mttr')
+            value = self.properties.evaluate("mttr")
         except TypeError:
-            value = self.properties['mttr']
+            value = self.properties["mttr"]
         return value
 
     def add_actuator(self, actuator):
@@ -1162,34 +1227,38 @@ class Failure(Module):
                 # wait some time before failure
                 yield self.env.timeout(module.get_mtbf())
                 # preempt resource, record failure
-                degradation = module.properties['degradation']
+                degradation = module.properties["degradation"]
                 mttr = module.get_mttr()
-                for act in module.properties['process_list']:
-                    if degradation > 0.:
+                for act in module.properties["process_list"]:
+                    if degradation > 0.0:
                         act.degrade(degradation, module)
                     else:
                         act.degrade(1, module)
                     # report failure
-                    report = Report(module.fullname(),
-                                    'failure-begin',
-                                    params={'mttr': mttr, 'degradation': degradation})
+                    report = Report(
+                        module.fullname(),
+                        "failure-begin",
+                        params={"mttr": mttr, "degradation": degradation},
+                    )
                     yield module.report_socket.put(report)
-                    act.record_begin('failure')
+                    act.record_begin("failure")
                 # repair delay
                 yield self.env.timeout(mttr)
                 # release resource, record end
-                for act in module.properties['process_list']:
+                for act in module.properties["process_list"]:
                     if degradation > 0:
                         act.degrade(-degradation, module)
                     else:
                         act.degrade(-1, module)
                     # report failure end
-                    report = Report(module.fullname(),
-                                    'failure-end',
-                                    params={'mttr': mttr, 'degradation': degradation})
+                    report = Report(
+                        module.fullname(),
+                        "failure-end",
+                        params={"mttr": mttr, "degradation": degradation},
+                    )
                     yield module.report_socket.put(report)
-                    act.record_end('failure')
-                loop = module.properties['repeat']
+                    act.record_end("failure")
+                loop = module.properties["repeat"]
 
 
 class CreateAct(Actuator):
@@ -1212,21 +1281,20 @@ class CreateAct(Actuator):
         EmulicaError -- if destination is None when the module is activated
     """
 
-    produce_keyword = 'create'
-    request_params = ['productType', 'productID']
+    produce_keyword: ClassVar[str] = "create"
+    request_params: ClassVar[list[str]] = ["productType", "productID"]
 
     def __init__(self, model, name, destination=None):
         Actuator.__init__(self, model, name, self.CreateProcess)
         self.properties.add_with_display(
-            'destination',
-            properties.Display.REFERENCE,
-            destination,
-            _("Destination"))
+            "destination", properties.Display.REFERENCE, destination, _("Destination")
+        )
         self.properties.add_with_display(
-            'product_prop',
+            "product_prop",
             properties.Display.PHYSICAL_PROPERTIES_LIST,
-            properties.ChangeTable(self.properties, 'product_prop'),
-            _("Products properties"))
+            properties.ChangeTable(self.properties, "product_prop"),
+            _("Products properties"),
+        )
         self.quantity_created = 0
         self.model.register_emulation_module(self)
 
@@ -1239,18 +1307,22 @@ class CreateAct(Actuator):
         def __init__(self, sim):
             self.env = sim
 
-        def run(self, module: 'CreateAct'):
+        def run(self, module: CreateAct):
             "Process Execution Method"
             if not module.request_socket and not module.report_socket:
                 raise EmulicaError(
-                    module,
-                    _("""This module has not be properly initialized"""))
-            if module.properties['destination'] is None:
+                    module, _("""This module has not be properly initialized""")
+                )
+            if module.properties["destination"] is None:
                 exp = EmulicaError(
                     module,
-                    _("""This module has not be properly initialized: destination has not been set"""))
+                    _(
+                        """This module has not be properly initialized: destination has not been set"""
+                    ),
+                )
                 raise exp
             assert module.request_socket
+            assert module.report_socket
             while True:
                 # wait for a request to arrive
                 request_cmd = yield module.request_socket.get()
@@ -1261,33 +1333,37 @@ class CreateAct(Actuator):
                     # i.e. if request with t=10 is sent before t=5
                     # they will both be executed at t=10
                     yield self.env.timeout(request_cmd.when - now)
-                if 'productID' in request_cmd.how.keys():
-                    pid = request_cmd.how['productID']
+                if "productID" in request_cmd.how:
+                    pid = request_cmd.how["productID"]
                 else:
                     pid = 0
-                if 'productType' in request_cmd.how.keys():
-                    prod_type = request_cmd.how['productType']
+                if "productType" in request_cmd.how:
+                    prod_type = request_cmd.how["productType"]
                 else:
-                    prod_type = 'defaulType'
+                    prod_type = "defaulType"
                 module.quantity_created += 1
                 module.emit(Module.STATE_CHANGE_SIGNAL, prod_type)
                 prod = Product(module.model, pid, prod_type)
                 # Set physical properties of the product
-                for (prop, value) in module.properties['product_prop'].items():
+                for prop, value in module.properties["product_prop"].items():
                     prod[prop] = value
-                if 'physical-properties' in request_cmd.how.keys():
-                    for (prop, value) in request_cmd.how['physical-properties'].items():
-                        if prop in module.properties['product_prop'].keys():
+                if "physical-properties" in request_cmd.how:
+                    for prop, value in request_cmd.how["physical-properties"].items():
+                        if prop in module.properties["product_prop"]:
                             logger.warning(
-                                _("""physical property {0} from create request supersedes property from module""").format(prop))
+                                _(
+                                    """physical property {0} from create request supersedes property from module"""
+                                ).format(prop)
+                            )
                         prod[prop] = value
                 if request_cmd.what == CreateAct.produce_keyword:
-                    for ev in module.properties['destination'].put_product(prod):
-                        yield ev
-                    report = Report(module.fullname(),
-                                    'create-done',
-                                    date=self.env.now,
-                                    params=request_cmd.how)
+                    yield from module.properties["destination"].put_product(prod)
+                    report = Report(
+                        module.fullname(),
+                        "create-done",
+                        date=self.env.now,
+                        params=request_cmd.how,
+                    )
                     yield module.report_socket.put(report)
 
 
@@ -1302,16 +1378,15 @@ class DisposeAct(Actuator):
         EmulicaError -- if destination is None when the module is activated
     """
 
-    produce_keyword: ClassVar[str] = 'dispose'
+    produce_keyword: ClassVar[str] = "dispose"
     request_params: ClassVar[list] = []
 
     def __init__(self, model, name, source=None):
         """instanciate a new Dispose actuator module"""
         Actuator.__init__(self, model, name, self.DisposeProcess)
-        self.properties.add_with_display('source',
-                                         properties.Display.REFERENCE,
-                                         source,
-                                         _("Source"))
+        self.properties.add_with_display(
+            "source", properties.Display.REFERENCE, source, _("Source")
+        )
         self.model.register_emulation_module(self)
 
     class DisposeProcess(ModuleProcess):
@@ -1322,12 +1397,15 @@ class DisposeAct(Actuator):
             """Process Execution Method"""
             if not module.report_socket or not module.request_socket:
                 raise EmulicaError(
-                    module,
-                    _("""This module has not be properly initialized"""))
-            if module.properties['source'] is None:
+                    module, _("""This module has not be properly initialized""")
+                )
+            if module.properties["source"] is None:
                 raise EmulicaError(
                     module,
-                    _("""This module has not be properly initialized: source has not been set"""))
+                    _(
+                        """This module has not be properly initialized: source has not been set"""
+                    ),
+                )
             while True:
                 # wait for a resquest to arrive
                 request_cmd = yield module.request_socket.get()
@@ -1336,15 +1414,17 @@ class DisposeAct(Actuator):
                 if request_cmd.when and request_cmd.when > now:
                     yield self.env.timeout(request_cmd.when - now)
                 if request_cmd.what == DisposeAct.produce_keyword:
-                    lock_rq = module.properties['source'].lock.request()
+                    lock_rq = module.properties["source"].lock.request()
                     yield lock_rq
-                    prod = module.properties['source'].fetch_product()
+                    prod = module.properties["source"].fetch_product()
                     prod.dispose()
-                    module.properties['source'].lock.release(lock_rq)
-                    report = Report(module.fullname(),
-                                    'dispose-done',
-                                    date=self.env.now,
-                                    params=request_cmd.how)
+                    module.properties["source"].lock.release(lock_rq)
+                    report = Report(
+                        module.fullname(),
+                        "dispose-done",
+                        date=self.env.now,
+                        params=request_cmd.how,
+                    )
                     yield module.report_socket.put(report)
                     module.emit(Module.STATE_CHANGE_SIGNAL, None)
 
@@ -1360,29 +1440,33 @@ class SpaceAct(Actuator):
         setup -- Setup Matrix
         program -- programm currently set up
     """
-    produce_keyword: ClassVar[str] = 'move'
-    program_keyword: ClassVar = [('source',
-                        properties.Display(properties.Display.REFERENCE,
-                                           _("Source"))),
-                       ('destination',
-                        properties.Display(properties.Display.REFERENCE,
-                                           _("Destination")))]
-    request_params: ClassVar[list[str]] = ['program']
+
+    produce_keyword: ClassVar[str] = "move"
+    program_keyword: ClassVar = [
+        ("source", properties.Display(properties.Display.REFERENCE, _("Source"))),
+        (
+            "destination",
+            properties.Display(properties.Display.REFERENCE, _("Destination")),
+        ),
+    ]
+    request_params: ClassVar[list[str]] = ["program"]
 
     def __init__(self, model, name):
         Actuator.__init__(self, model, name, self.SpaceProcess)
         self.properties.add_with_display(
-            'program_table',
+            "program_table",
             properties.Display.PROGRAM_TABLE,
-            properties.ProgramTable(self.properties,
-                                    'program_table',
-                                    self.program_keyword),
-            _("Program table"))
+            properties.ProgramTable(
+                self.properties, "program_table", self.program_keyword
+            ),
+            _("Program table"),
+        )
         self.properties.add_with_display(
-            'setup',
+            "setup",
             properties.Display.SETUP,
-            properties.SetupMatrix(self.properties, 0, 'setup'),
-            _("Setup matrix"))
+            properties.SetupMatrix(self.properties, 0, "setup"),
+            _("Setup matrix"),
+        )
         self.program = None
         self.model.register_emulation_module(self)
 
@@ -1390,12 +1474,12 @@ class SpaceAct(Actuator):
         def __init__(self, sim):
             self.env = sim
 
-        def run(self, module: 'SpaceAct'):
+        def run(self, module: SpaceAct):
             """Process Execution Method"""
             if not module.report_socket or not module.request_socket:
                 raise EmulicaError(
-                    module,
-                    _("""This module has not be properly initialized"""))
+                    module, _("""This module has not be properly initialized""")
+                )
             while True:
                 request_cmd = yield module.request_socket.get()
                 logger.info(request_cmd)
@@ -1403,27 +1487,41 @@ class SpaceAct(Actuator):
                 if request_cmd.when and request_cmd.when > now:
                     yield self.env.timeout(request_cmd.when - now)
                 # if requested action is 'setup', perform setup
-                new_program = request_cmd.how['program']
-                if new_program not in module.properties['program_table']:
-                    raise EmulicaError(module,
-                                       _("program {0} is not in the program table".format(new_program)))
-                if request_cmd.what == 'setup' or (request_cmd.what == SpaceAct.produce_keyword and module.program != new_program):
-                    logger.info(_("module {name} doing setup at {t}").format(name=module.name,
-                                                                             t=self.env.now))
-                    implicit = (module.program != new_program)
+                new_program = request_cmd.how["program"]
+                if new_program not in module.properties["program_table"]:
+                    raise EmulicaError(
+                        module,
+                        _("program {p} is not in the program table").format(
+                            p=new_program
+                        ),
+                    )
+                if request_cmd.what == "setup" or (
+                    request_cmd.what == SpaceAct.produce_keyword
+                    and module.program != new_program
+                ):
+                    logger.info(
+                        _("module {name} doing setup at {t}").format(
+                            name=module.name, t=self.env.now
+                        )
+                    )
+                    implicit = module.program != new_program
                     # TODO: replace with yield from statement
                     yield from self.__setup(new_program, module, implicit)
                 # if requested action is 'produce', perform setup if needed,
                 # and transform the product
                 if request_cmd.what == SpaceAct.produce_keyword:
                     # retrieve one product from source holder (according to prog)
-                    source = module.properties['program_table'][module.program].transform['source']
+                    source = module.properties["program_table"][
+                        module.program
+                    ].transform["source"]
                     # request own resource (to model failure)
                     resource_rq = module.resource.request()
                     yield resource_rq
                     prog_res_rq = {}
                     # Request program's resource
-                    for res in module.properties['program_table'][module.program].resources:
+                    for res in module.properties["program_table"][
+                        module.program
+                    ].resources:
                         rq = res.request()
                         prog_res_rq[res] = rq
                         yield rq
@@ -1438,14 +1536,18 @@ class SpaceAct(Actuator):
                     # unlock source
                     source.lock.release(src_lock_rq)
                     # report state change
-                    report = Report(module.fullname(),
-                                    'busy',
-                                    params={'program': module.program},
-                                    date=self.env.now)
+                    report = Report(
+                        module.fullname(),
+                        "busy",
+                        params={"program": module.program},
+                        date=self.env.now,
+                    )
                     yield module.report_socket.put(report)
                     # transportation delay
                     # multiplied by the degradation ratio
-                    time = module.properties['program_table'][module.program].time(product)
+                    time = module.properties["program_table"][module.program].time(
+                        product
+                    )
                     time /= module.performance_ratio
                     # hold (with interruption)
                     self.must_interrupt = True
@@ -1471,7 +1573,9 @@ class SpaceAct(Actuator):
                     self.must_interrupt = False
                     # release resources and record end
                     ## put product in destination holder (according to prog)
-                    dest = module.properties['program_table'][module.program].transform['destination']
+                    dest = module.properties["program_table"][module.program].transform[
+                        "destination"
+                    ]
                     # no need to lock destination (done in put_product)
                     # put product in destination holder
                     yield from dest.put_product(product)
@@ -1482,33 +1586,39 @@ class SpaceAct(Actuator):
                     module.resource.release(resource_rq)
                     module.record_end(module.program)
                     # report state change
-                    report = Report(module.fullname(),
-                                    'idle',
-                                    params={'program': module.program},
-                                    date=self.env.now)
+                    report = Report(
+                        module.fullname(),
+                        "idle",
+                        params={"program": module.program},
+                        date=self.env.now,
+                    )
                     yield module.report_socket.put(report)
 
         def __setup(self, new_program, module, implicit):
             """Generate SimPy signals to execute a setup.
             If implicit is true, the setup is *not* reported.
             """
-            if not new_program in module.properties['program_table']:
-                raise EmulicaError(module, "No program named {0}".format(new_program))
+            if not new_program in module.properties["program_table"]:
+                raise EmulicaError(
+                    module, _("No program named {name}").format(name=new_program)
+                )
             # setup time : the actuator resource is requested, and released after setup time
-            setup = module.properties['setup'].get(module.program, new_program)
+            setup = module.properties["setup"].get(module.program, new_program)
             resource_rq = module.resource.request()
             yield resource_rq
-            module.record_begin('setup')
+            module.record_begin("setup")
             delay = setup
             yield self.env.timeout(delay)
             module.resource.release(resource_rq)
-            module.record_end('setup')
+            module.record_end("setup")
             module.program = new_program
             if not implicit:
-                report = Report(module.fullname(),
-                                'setup-done',
-                                params={'program':module.program},
-                                date=self.env.now)
+                report = Report(
+                    module.fullname(),
+                    "setup-done",
+                    params={"program": module.program},
+                    date=self.env.now,
+                )
                 yield module.report_socket.put(report)
 
 
@@ -1526,31 +1636,36 @@ class ShapeAct(Actuator):
         EmulicaError -- if holder has not been set at activation time
     """
 
-    produce_keyword: ClassVar[str] = 'make'
-    program_keyword: ClassVar[list] = [(
-        'change',
-        properties.Display(properties.Display.PHYSICAL_PROPERTIES_LIST,
-                           _("Physical changes")))]
-    request_params: ClassVar[list[str]] = ['program']
+    produce_keyword: ClassVar[str] = "make"
+    program_keyword: ClassVar[list] = [
+        (
+            "change",
+            properties.Display(
+                properties.Display.PHYSICAL_PROPERTIES_LIST, _("Physical changes")
+            ),
+        )
+    ]
+    request_params: ClassVar[list[str]] = ["program"]
 
     def __init__(self, model, name, holder=None):
         Actuator.__init__(self, model, name, self.ShapeProcess)
         self.properties.add_with_display(
-            'program_table',
+            "program_table",
             properties.Display.PROGRAM_TABLE,
-            properties.ProgramTable(self.properties,
-                                    'program_table',
-                                    self.program_keyword),
-            _("Program table"))
+            properties.ProgramTable(
+                self.properties, "program_table", self.program_keyword
+            ),
+            _("Program table"),
+        )
         self.properties.add_with_display(
-            'setup',
+            "setup",
             properties.Display.SETUP,
-            properties.SetupMatrix(self.properties, 0, 'setup'),
-            _("Setup matrix"))
-        self.properties.add_with_display('holder',
-                                         properties.Display.REFERENCE,
-                                         holder,
-                                         _("Holder"))
+            properties.SetupMatrix(self.properties, 0, "setup"),
+            _("Setup matrix"),
+        )
+        self.properties.add_with_display(
+            "holder", properties.Display.REFERENCE, holder, _("Holder")
+        )
         self.program = None
         self.model.register_emulation_module(self)
 
@@ -1558,12 +1673,19 @@ class ShapeAct(Actuator):
         def __init__(self, sim):
             self.env = sim
 
-        def run(self, module: 'ShapeAct'):
+        def run(self, module: ShapeAct):
             """Process Execution Method"""
             if not module.report_socket or not module.request_socket:
-                raise EmulicaError(module, _("""This module has not be properly initialized"""))
-            if module.properties['holder'] is None:
-                raise EmulicaError(self, _("""This module has not be properly initialized: holder has not been set"""))
+                raise EmulicaError(
+                    module, _("""This module has not be properly initialized""")
+                )
+            if module.properties["holder"] is None:
+                raise EmulicaError(
+                    self,
+                    _(
+                        """This module has not be properly initialized: holder has not been set"""
+                    ),
+                )
             while True:
                 # wait for a request to arrive
                 request_cmd = yield module.request_socket.get()
@@ -1572,19 +1694,25 @@ class ShapeAct(Actuator):
                 if request_cmd.when and request_cmd.when > now:
                     yield self.env.timeout(request_cmd.when - now)
                 ## if requested action is 'setup', perform setup
-                if 'program' in request_cmd.how:
-                    new_program = request_cmd.how['program']
+                if "program" in request_cmd.how:
+                    new_program = request_cmd.how["program"]
                 else:
                     new_program = module.program
-                if request_cmd.what == 'setup' or (request_cmd.what == ShapeAct.produce_keyword and module.program != new_program):
-                    logger.info(_("module {name} doing setup at {t}").format(name=module.name,
-                                                                             t=self.env.now))
-                    implicit = (module.program != new_program)
-                    setup = module.properties['setup'].get(module.program, new_program)
+                if request_cmd.what == "setup" or (
+                    request_cmd.what == ShapeAct.produce_keyword
+                    and module.program != new_program
+                ):
+                    logger.info(
+                        _("module {name} doing setup at {t}").format(
+                            name=module.name, t=self.env.now
+                        )
+                    )
+                    implicit = module.program != new_program
+                    setup = module.properties["setup"].get(module.program, new_program)
                     # request own resource, and record beginning of operation
                     resource_rq = module.resource.request()
                     yield resource_rq
-                    module.record_begin('setup')
+                    module.record_begin("setup")
                     # setup delay
                     delay = setup
                     # hold (with interruption)
@@ -1612,13 +1740,15 @@ class ShapeAct(Actuator):
                     module.program = new_program
                     # release own resource, record end
                     module.resource.release(resource_rq)
-                    module.record_end('setup')
+                    module.record_end("setup")
                     # report if not implicit
                     if not implicit:
-                        report = Report(module.fullname(),
-                                        'setup-done',
-                                        params={'program':module.program},
-                                        date=self.env.now)
+                        report = Report(
+                            module.fullname(),
+                            "setup-done",
+                            params={"program": module.program},
+                            date=self.env.now,
+                        )
                         yield module.report_socket.put(report)
                 # now do the actual production
                 if request_cmd.what == ShapeAct.produce_keyword:
@@ -1628,37 +1758,55 @@ class ShapeAct(Actuator):
                     # request program's resources
                     # TODO: request a resource allocation lock before, to avoid interlocking
                     prog_res_rq = {}
-                    for res in module.properties['program_table'][module.program].resources:
+                    for res in module.properties["program_table"][
+                        module.program
+                    ].resources:
                         rq = res.request()
                         prog_res_rq[res] = rq
                         yield rq
                     module.record_begin(module.program)
                     # lock the workplace holder
-                    holder_rq = module.properties['holder'].lock.request()
+                    holder_rq = module.properties["holder"].lock.request()
                     yield holder_rq
-                    products = module.properties['holder'].get_products()
+                    products = module.properties["holder"].get_products()
                     # report busy
-                    report = Report(module.fullname(),
-                                    'busy',
-                                    params={'program':module.program},
-                                    date=self.env.now)
+                    report = Report(
+                        module.fullname(),
+                        "busy",
+                        params={"program": module.program},
+                        date=self.env.now,
+                    )
                     yield module.report_socket.put(report)
                     product = products[0]
                     if len(products) > 1:
                         logger.warning(_("cannot treat more than one product at once"))
-                    time = module.properties['program_table'][module.program].time(product)
+                    time = module.properties["program_table"][module.program].time(
+                        product
+                    )
                     time /= module.performance_ratio
-                    if 'change' in module.properties['program_table'][module.program].transform:
+                    if (
+                        "change"
+                        in module.properties["program_table"][module.program].transform
+                    ):
                         # TODO: verify when setting changeset that it is not None !
-                        changeset = (module.properties['program_table'][module.program].transform['change'] or {})
-                        for (prop, value) in changeset.items():
+                        changeset = (
+                            module.properties["program_table"][
+                                module.program
+                            ].transform["change"]
+                            or {}
+                        )
+                        for prop, value in changeset.items():
                             if prop in product.properties:
                                 if type(value) == str:
                                     product.properties.eval_and_set(prop, value)
                                 else:
                                     product.properties[prop] = value
                             else:
-                                logger.warning(_("could not find physical property {0}").format(prop))
+                                logger.warning(
+                                    _("could not find physical property {0}").format(
+                                        prop
+                                    )
+                                )
                     # record start
                     start = self.env.now
                     # hold (with interruption)
@@ -1685,24 +1833,25 @@ class ShapeAct(Actuator):
                     module.must_interrupt = False
                     # release resources and record end
                     for p in products:
-                        p.record_transformation(start,
-                                                self.env.now,
-                                                module.fullname(),
-                                                module.program)
+                        p.record_transformation(
+                            start, self.env.now, module.fullname(), module.program
+                        )
                         # transformation is recorded at the *end* of the transformation period,
                         # and specify both its start and end date
                     # unlock holder
-                    module.properties['holder'].lock.release(holder_rq)
+                    module.properties["holder"].lock.release(holder_rq)
                     # release program's resources
                     for res, rq in prog_res_rq.items():
                         res.release(rq)
                     # release own resource, record end
                     module.resource.release(resource_rq)
                     module.record_end(module.program)
-                    report = Report(module.fullname(),
-                                    'idle',
-                                    params={'program':module.program},
-                                    date=self.env.now)
+                    report = Report(
+                        module.fullname(),
+                        "idle",
+                        params={"program": module.program},
+                        date=self.env.now,
+                    )
                     yield module.report_socket.put(report)
 
 
@@ -1723,106 +1872,130 @@ class AssembleAct(Actuator):
         EmulicaError -- if holder has not been set at activation time
     """
 
-    produce_keyword: ClassVar[str] = 'assy'
-    program_keyword: ClassVar[list] = [(
-        'source',
-        properties.Display(properties.Display.REFERENCE, _("Source")))]
+    produce_keyword: ClassVar[str] = "assy"
+    program_keyword: ClassVar[list] = [
+        ("source", properties.Display(properties.Display.REFERENCE, _("Source")))
+    ]
     # TODO: assemble in a holder associated with the product ?
     # alternatively, use an "assemble keyword" that enable assembled parts to
     # be stored in a dictionary-like fashion
-    request_params: ClassVar[list[str]] = ['program']
+    request_params: ClassVar[list[str]] = ["program"]
 
     def __init__(self, model, name, assy_holder=None):
         """instanciate a new Assemble actuator module"""
         Actuator.__init__(self, model, name, self.AssembleProcess)
-        self.properties.add_with_display('holder',
-                                         properties.Display.REFERENCE,
-                                         assy_holder,
-                                         _("Holder"))
+        self.properties.add_with_display(
+            "holder", properties.Display.REFERENCE, assy_holder, _("Holder")
+        )
         self.program = None
         self.properties.add_with_display(
-            'program_table',
+            "program_table",
             properties.Display.PROGRAM_TABLE,
-            properties.ProgramTable(self.properties,
-                                    'program_table',
-                                    self.program_keyword),
-            _("Program table"))
+            properties.ProgramTable(
+                self.properties, "program_table", self.program_keyword
+            ),
+            _("Program table"),
+        )
         self.properties.add_with_display(
-            'setup',
+            "setup",
             properties.Display.SETUP,
-            properties.SetupMatrix(self.properties,
-                                   0,
-                                   'setup'),
-            _("Setup matrix"))
+            properties.SetupMatrix(self.properties, 0, "setup"),
+            _("Setup matrix"),
+        )
         self.model.register_emulation_module(self)
 
     class AssembleProcess(ModuleProcess):
         def __init__(self, sim):
             self.env = sim
 
-        def run(self, module: 'AssembleAct'):
+        def run(self, module: AssembleAct):
             """Process Execution Method"""
             if not module.report_socket or not module.request_socket:
                 raise EmulicaError(
-                    module,
-                    _("""This module has not be properly initialized"""))
-            if module.properties['holder'] is None:
+                    module, _("""This module has not be properly initialized""")
+                )
+            if module.properties["holder"] is None:
                 raise EmulicaError(
                     module,
-                    _("""This module has not be properly initialized: holder has not been set"""))
+                    _(
+                        """This module has not be properly initialized: holder has not been set"""
+                    ),
+                )
             logger.debug(_("starting assembleAct {0}").format(module.name))
             while True:
                 request_cmd = yield module.request_socket.get()
                 logger.info(request_cmd)
                 now = module.model.current_time()
                 if request_cmd.when and request_cmd.when > now:
-                    logger.debug(_("""module {name} waiting {time}...""").format(name=module.name, delay=request_cmd.when - now()))
+                    logger.debug(
+                        _("""module {name} waiting {time}...""").format(
+                            name=module.name, delay=request_cmd.when - now()
+                        )
+                    )
                     yield self.env.timeout(request_cmd.when - now)
                 # if requested action is 'setup', perform setup
-                if 'program' in request_cmd.how:
-                    new_program = request_cmd.how['program']
+                if "program" in request_cmd.how:
+                    new_program = request_cmd.how["program"]
                 else:
                     new_program = module.program
-                if request_cmd.what == 'setup' or (request_cmd.what == AssembleAct.produce_keyword and module.program != new_program):
+                if request_cmd.what == "setup" or (
+                    request_cmd.what == AssembleAct.produce_keyword
+                    and module.program != new_program
+                ):
                     now = module.model.current_time()
-                    logger.info(_("module {name} doing setup at {t}").format(name=module.name,
-                                                                             t=now))
-                    implicit = (module.program != new_program)
-                    logger.info(_("module {name} doing setup at {t}").format(name=module.name,
-                                                                             t=now))
+                    logger.info(
+                        _("module {name} doing setup at {t}").format(
+                            name=module.name, t=now
+                        )
+                    )
+                    implicit = module.program != new_program
+                    logger.info(
+                        _("module {name} doing setup at {t}").format(
+                            name=module.name, t=now
+                        )
+                    )
                     for yield_elt in self.__setup(new_program, module, implicit):
                         yield yield_elt
                 if request_cmd.what == AssembleAct.produce_keyword:
-                    logger.info(_("""module {name} doing assembly at{t}""").format(name=module.name, t=module.model.current_time()))
+                    logger.info(
+                        _("""module {name} doing assembly at{t}""").format(
+                            name=module.name, t=module.model.current_time()
+                        )
+                    )
                     for yield_elt in self.__produce(module):
                         yield yield_elt
-                logger.info(_("module {name} ready at {t}").format(name=module.name,
-                                                                   t=module.model.current_time()))
+                logger.info(
+                    _("module {name} ready at {t}").format(
+                        name=module.name, t=module.model.current_time()
+                    )
+                )
 
         def __setup(self, new_program, module, implicit):
-            """Generate SimPy signals to execute a setup. If implicit is true, 
+            """Generate SimPy signals to execute a setup. If implicit is true,
             the setup is *not* reported
             """
             logger.debug(_("begining setup on module {0}").format(module.name))
-            setup = module.properties['setup'].get(module.program, new_program)
+            setup = module.properties["setup"].get(module.program, new_program)
             # request own resource, and record begining of operation
             resource_rq = module.resource.request()
             yield resource_rq
-            module.record_begin('setup')
+            module.record_begin("setup")
             # setup delay
             delay = setup / module.performance_ratio
             yield from self.__hold(delay, module)
             module.program = new_program
             # release own resource, record end
             module.resource.release(resource_rq)
-            module.record_end('setup')
+            module.record_end("setup")
             # report
             logger.debug(_("finished setup on module {0}").format(module.name))
             if not implicit:
-                report = Report(module.fullname(),
-                                'setup-done',
-                                params={'program':module.program},
-                                date=self.env.now)
+                report = Report(
+                    module.fullname(),
+                    "setup-done",
+                    params={"program": module.program},
+                    date=self.env.now,
+                )
                 yield module.report_socket.put(report)
 
         def __produce(self, module):
@@ -1833,57 +2006,69 @@ class AssembleAct(Actuator):
             module.record_begin(module.program)
             # first lock 'master' product
             logger.debug(_("locking holder on module {0}").format(module.name))
-            holder_rq = module.properties['holder'].lock.request()
+            holder_rq = module.properties["holder"].lock.request()
             yield holder_rq
-            masters = module.properties['holder'].get_products()
+            masters = module.properties["holder"].get_products()
             # then fetch product to assemble from holder
-            logger.debug(_("fetching products to assemble in module {0}").format(module. name))
-            program = module.properties['program_table'][module.program]
-            source = program.transform['source']
+            logger.debug(
+                _("fetching products to assemble in module {0}").format(module.name)
+            )
+            program = module.properties["program_table"][module.program]
+            source = program.transform["source"]
             source_rq = source.lock.request()
             yield source_rq
             assemblee = source.fetch_product()
-            assemblee.record_position(module.properties['holder'].fullname())
+            assemblee.record_position(module.properties["holder"].fullname())
             source.lock.release(source_rq)
             # send a busy report
             start = self.env.now
             yield module.report_socket.put(
-                Report(module.fullname(),
-                       'busy',
-                       params={'program': module.program},
-                       date=self.env.now))
+                Report(
+                    module.fullname(),
+                    "busy",
+                    params={"program": module.program},
+                    date=self.env.now,
+                )
+            )
             time = program.time()
             time /= module.performance_ratio
             # TODO: manage physical attribute
             # hold (with interruption)
             yield from self.__hold(time, module)
             # release resources and record end
-            if len(masters) > 1: logger.warning(_("""ignoring product in holder {0} other than the first one""").format(module.properties['holder'].name))
+            if len(masters) > 1:
+                logger.warning(
+                    _(
+                        """ignoring product in holder {0} other than the first one"""
+                    ).format(module.properties["holder"].name)
+                )
             if len(masters) >= 1:
-                if 'key' in program.transform:
-                    key = program.transform['key']
+                if "key" in program.transform:
+                    key = program.transform["key"]
                     masters[0].assemble(assemblee, module.fullname(), key)
                 else:
                     masters[0].assemble(assemblee, module.fullname())
-                masters[0].record_transformation(start,
-                                                 self.env.now,
-                                                 module.fullname(),
-                                                 module.program)
+                masters[0].record_transformation(
+                    start, self.env.now, module.fullname(), module.program
+                )
             else:
                 logger.warning(_("assembling with an empty product"))
-                yield from module.properties['holder'].put_product(assemblee)
-            module.properties['holder'].lock.release(holder_rq)
+                yield from module.properties["holder"].put_product(assemblee)
+            module.properties["holder"].lock.release(holder_rq)
             module.resource.release(resource_rq)
             module.record_end(module.program)
             # send a report
             yield module.report_socket.put(
-                Report(module.fullname(),
-                       'idle',
-                       params={'program': module.program},
-                       date=self.env.now))
+                Report(
+                    module.fullname(),
+                    "idle",
+                    params={"program": module.program},
+                    date=self.env.now,
+                )
+            )
 
         def __hold(self, time, module):
-            old_ratio = module.performance_ratio
+            _old_ratio = module.performance_ratio
             while time != 0:
                 yield self.env.timeout(time)
                 # The hold statement returns : either the production time has
@@ -1909,30 +2094,36 @@ class DisassembleAct(Actuator):
     Raises:
         EmulicaError -- if holder has not been set at activation time
     """
-    produce_keyword: ClassVar[str] = 'unassy'
-    program_keyword: ClassVar[list] = [('destination',
-                        properties.Display(properties.Display.REFERENCE, _("Destination")))]
-    request_params: ClassVar[list[str]] = ['program']
+
+    produce_keyword: ClassVar[str] = "unassy"
+    program_keyword: ClassVar[list] = [
+        (
+            "destination",
+            properties.Display(properties.Display.REFERENCE, _("Destination")),
+        )
+    ]
+    request_params: ClassVar[list[str]] = ["program"]
 
     def __init__(self, model, name, unassy_holder=None):
         """instanciate a new Disassemble Actuator module"""
         Actuator.__init__(self, model, name, self.DisassembleProcess)
-        self.properties.add_with_display('holder',
-                                         properties.Display.REFERENCE,
-                                         unassy_holder,
-                                         _("Holder"))
         self.properties.add_with_display(
-            'setup',
+            "holder", properties.Display.REFERENCE, unassy_holder, _("Holder")
+        )
+        self.properties.add_with_display(
+            "setup",
             properties.Display.SETUP,
-            properties.SetupMatrix(self.properties, 0, 'setup'),
-            _("Setup matrix"))
+            properties.SetupMatrix(self.properties, 0, "setup"),
+            _("Setup matrix"),
+        )
         self.properties.add_with_display(
-            'program_table',
+            "program_table",
             properties.Display.PROGRAM_TABLE,
-            properties.ProgramTable(self.properties,
-                                    'program_table',
-                                    self.program_keyword),
-            _("Program table"))
+            properties.ProgramTable(
+                self.properties, "program_table", self.program_keyword
+            ),
+            _("Program table"),
+        )
         self.program = None
         self.model.register_emulation_module(self)
 
@@ -1940,47 +2131,65 @@ class DisassembleAct(Actuator):
         def __init__(self, sim):
             self.env = sim
 
-        def run(self, module:'DisassembleAct'):
+        def run(self, module: DisassembleAct):
             """Process Execution Method"""
             if not module.report_socket or not module.request_socket:
-                raise EmulicaError(module, _("""This module has not be properly initialized"""))
-            if module.properties['holder'] is None:
-                raise EmulicaError(self, _("""This module has not be properly initialized: holder has not been set"""))
+                raise EmulicaError(
+                    module, _("""This module has not be properly initialized""")
+                )
+            if module.properties["holder"] is None:
+                raise EmulicaError(
+                    self,
+                    _(
+                        """This module has not be properly initialized: holder has not been set"""
+                    ),
+                )
             while True:
-                logger.debug(_("'disassembleAct {0} waiting for requests").format(module.name))
+                logger.debug(
+                    _("'disassembleAct {0} waiting for requests").format(module.name)
+                )
                 request_cmd = yield module.request_socket.get()
                 logger.info(request_cmd)
                 now = module.current_time()
                 if request_cmd.when and request_cmd.when > now:
                     yield self.env.timeout(request_cmd.when - now)
                 ## if requested action is 'setup', perform setup
-                if 'program' in request_cmd.how:
-                    new_program = request_cmd.how['program']
+                if "program" in request_cmd.how:
+                    new_program = request_cmd.how["program"]
                 else:
                     new_program = module.program
-                if request_cmd.what == 'setup' or (request_cmd.what == DisassembleAct.produce_keyword and module.program != new_program):
-                    implicit = (module.program != new_program)
-                    logger.info(_("""module {name} doing setup at {t}""").format(name=module.name, t=module.current_time()))
-                    setup = module.properties['setup'].get(module.program, new_program)
+                if request_cmd.what == "setup" or (
+                    request_cmd.what == DisassembleAct.produce_keyword
+                    and module.program != new_program
+                ):
+                    implicit = module.program != new_program
+                    logger.info(
+                        _("""module {name} doing setup at {t}""").format(
+                            name=module.name, t=module.current_time()
+                        )
+                    )
+                    setup = module.properties["setup"].get(module.program, new_program)
                     # request own resource, and record begining of operation
                     resource_rq = module.resource.request()
                     yield resource_rq
-                    module.record_begin('setup')
+                    module.record_begin("setup")
                     # setup delay
                     delay = setup / module.performance_ratio
                     yield from self.__hold(delay, module)
                     module.program = new_program
                     # release own resource, record end
                     module.resource.release(resource_rq)
-                    module.record_end('setup')
+                    module.record_end("setup")
                     # report
                     if not implicit:
-                        report = Report(module.fullname(),
-                                        'setup-done',
-                                        params={'program':module.program},
-                                        date=self.env.now)
+                        report = Report(
+                            module.fullname(),
+                            "setup-done",
+                            params={"program": module.program},
+                            date=self.env.now,
+                        )
                         yield module.report_socket.put(report)
-                    
+
                 if request_cmd.what == DisassembleAct.produce_keyword:
                     yield from self.__produce(module)
 
@@ -1989,59 +2198,73 @@ class DisassembleAct(Actuator):
             resource_rq = module.resource.request()
             yield resource_rq
             module.record_begin(module.program)
-            logger.debug(_("begining disassembling on module {0}").format(module. name))
+            logger.debug(_("begining disassembling on module {0}").format(module.name))
             # first lock 'master' product
-            holder_rq = module.properties['holder'].lock.request()
+            holder_rq = module.properties["holder"].lock.request()
             yield holder_rq
-            masters = module.properties['holder'].get_products()
+            masters = module.properties["holder"].get_products()
             # send a busy report
-            yield module.report_socket.put(Report(module.fullname(),
-                                                  'busy',
-                                                  params={'program':module.program}))
+            yield module.report_socket.put(
+                Report(module.fullname(), "busy", params={"program": module.program})
+            )
             # TODO: manage physical attribute
-            program = module.properties['program_table'][module.program]
+            program = module.properties["program_table"][module.program]
             # hold (with interruption)
             time = program.time()
             time /= module.performance_ratio
             yield from self.__hold(time, module)
             # release resources and record end
             # get component
-            
+
             if len(masters) > 1:
-                logger.warning(_("""ignoring products in holder {0} other than the first one""").format(module.properties['holder'].name))
+                logger.warning(
+                    _(
+                        """ignoring products in holder {0} other than the first one"""
+                    ).format(module.properties["holder"].name)
+                )
             if len(masters) >= 1:
-                if 'key' in program.transform:
-                    component = masters[0].disassemble(program.transform['key'])
+                if "key" in program.transform:
+                    component = masters[0].disassemble(program.transform["key"])
                 else:
                     component = masters[0].disassemble()
             else:
                 component = None
-                logger.warning(_("""ignoring request to disassemble: no product in holder {0}""").format(module.properties['holder'].name))
-                
+                logger.warning(
+                    _(
+                        """ignoring request to disassemble: no product in holder {0}"""
+                    ).format(module.properties["holder"].name)
+                )
+
                 # send an exception ???
             # send component to destination
-            dest = program.transform['destination']
+            dest = program.transform["destination"]
             # dest_rq = dest.lock.request()
-            logger.debug(_("""requesting destination holder, to put dissassembled product."""))
+            logger.debug(
+                _("""requesting destination holder, to put dissassembled product.""")
+            )
             # yield dest_rq
             if component:
                 yield from dest.put_product(component)
             # dest.lock.release(dest_rq)
             logger.debug(_("releasing destination holder"))
             # release holer and resource
-            module.properties['holder'].lock.release(holder_rq)
+            module.properties["holder"].lock.release(holder_rq)
             logger.debug(_("releasing working holder"))
             module.resource.release(resource_rq)
             logger.debug(_("releasing resource"))
             module.record_end(module.program)
             # send a report
-            yield module.report_socket.put(Report(module.fullname(),
-                                                  'idle',
-                                                  params={'program':module.program},
-                                                  date=self.env.now))
+            yield module.report_socket.put(
+                Report(
+                    module.fullname(),
+                    "idle",
+                    params={"program": module.program},
+                    date=self.env.now,
+                )
+            )
 
         def __hold(self, time, module):
-            old_ratio = module.performance_ratio
+            _old_ratio = module.performance_ratio
             while time != 0:
                 # TODO: manage failures
                 yield self.env.timeout(time)
@@ -2064,14 +2287,12 @@ class Holder(Module):
     def __init__(self, model, name, speed=0, capacity=0):
         Module.__init__(self, model, name)
         self.observers = []
-        self.properties.add_with_display('capacity',
-                                         properties.Display.INT,
-                                         capacity,
-                                         _("Capacity"))
-        self.properties.add_with_display('speed',
-                                         properties.Display.FLOAT,
-                                         speed,
-                                         _("Speed"))
+        self.properties.add_with_display(
+            "capacity", properties.Display.INT, capacity, _("Capacity")
+        )
+        self.properties.add_with_display(
+            "speed", properties.Display.FLOAT, speed, _("Speed")
+        )
         self.model.register_emulation_module(self)
         self.internal = HolderState(self)
 
@@ -2081,9 +2302,9 @@ class Holder(Module):
         self.monitor = Monitor(env=self.get_sim())
         self.lock = simpy.Resource(env=self.get_sim(), capacity=1)
         # self.internal = HolderState(self)
-        self.emit(Module.PROPERTIES_CHANGE_SIGNAL, 'holder')
+        self.emit(Module.PROPERTIES_CHANGE_SIGNAL, "holder")
         self.emit(Module.STATE_CHANGE_SIGNAL, len(self.internal))
-    
+
     def set_content(self, products):
         """Set products as the content of the holder.
         this should be called before emulation start.
@@ -2091,25 +2312,37 @@ class Holder(Module):
             products -- the list of products (instance of Products) to use in initialisation
         """
         self.internal.set_content(products)
-    
+
     def put_product(self, product):
         """Insert a product at the tail of the queue.
 
         Arguments:
             product -- the product that must be inserted
         """
-        capacity = self.properties['capacity']
-        speed = self.properties['speed']
+        capacity = self.properties["capacity"]
+        speed = self.properties["speed"]
         pos = self.internal.positions()
         p_last = self.internal.last()
-        logger.info("internal state of holder {name} is {pos}".format(name=self.name, pos=pos))
+        logger.info(
+            _("internal state of holder {name} is {pos}").format(
+                name=self.name, pos=pos
+            )
+        )
         while capacity > 0 and p_last >= (capacity - 1) and speed != 0:
-            logger.info("""t={t}, last product is in position {p} in {holder} and capacity is {c}""".format(t=self.get_sim().now, p=p_last, c=capacity, holder=self.name))
-            t = 1. / speed
+            logger.info(
+                _(
+                    "t={t}, last product is in position {p} in {holder} and capacity is {c}"
+                ).format(t=self.get_sim().now, p=p_last, c=capacity, holder=self.name)
+            )
+            t = 1.0 / speed
             yield self.get_sim().timeout(t)
             self.internal.update_positions()
             p_last = self.internal.last()
-        logger.info("""t={t}, inserting product in {holder}""".format(t=self.get_sim().now, holder=self.name))
+        logger.info(
+            _("t={t}, inserting product in {holder}").format(
+                t=self.get_sim().now, holder=self.name
+            )
+        )
         lock_rq = self.lock.request()
         yield lock_rq
         self.internal.append(product)
@@ -2145,11 +2378,24 @@ class Holder(Module):
     def __notif_observers(self, delay):
         """Activate the process excecution method of the observers."""
         self.monitor.observe(len(self.internal))
-        logger.debug("""Holder {} about to notify observers: {}""".format(self.name, self.observers))
+        logger.debug(
+            _("Holder {name} about to notify observers: {obs}").format(
+                name=self.name, obs=self.observers
+            )
+        )
         for obs in self.observers:
             obs.update(self.internal)
             now = self.model.current_time()
-            logger.info(_("""t={now}: reactivating obs {name} (ev is {ev}); product ready at {delayed}""").format(now=now,  delayed=now + delay, ev=obs.process.reactivate, name=obs.name))
+            logger.info(
+                _(
+                    """t={now}: reactivating obs {name} (ev is {ev}); product ready at {delayed}"""
+                ).format(
+                    now=now,
+                    delayed=now + delay,
+                    ev=obs.process.reactivate,
+                    name=obs.name,
+                )
+            )
             obs.process.reactivate(delay)
 
 
@@ -2161,6 +2407,7 @@ class HolderState:
     positions -- a dictionary that associate positions (as keys) to products
 
     """
+
     def __init__(self, parent):
         # __last_time is the time when position in __products have been computed
         self.__last_time = 0
@@ -2197,8 +2444,8 @@ class HolderState:
         # compute the new phy_pos:
         for i in range(len(self.__phy_pos)):
             old_position = self.__phy_pos[i]
-            if self.__parent['speed'] != 0:
-                progress = elapsed * self.__parent['speed']
+            if self.__parent["speed"] != 0:
+                progress = elapsed * self.__parent["speed"]
             else:
                 progress = old_position
             new_position = max(block, old_position - progress)
@@ -2207,15 +2454,15 @@ class HolderState:
         self.__last_time = self.__parent.current_time()
 
     def observation_delay(self):
-        if self.__parent.properties['speed'] == 0 or len(self) == 0:
+        if self.__parent.properties["speed"] == 0 or len(self) == 0:
             delay = 0
         else:
-            delay = (self.__phy_pos[0]) / self.__parent.properties['speed']
+            delay = (self.__phy_pos[0]) / self.__parent.properties["speed"]
         return delay
 
     def append(self, product):
-        if self.__parent['capacity'] != 0:
-            initial_pos = self.__parent['capacity'] - 1
+        if self.__parent["capacity"] != 0:
+            initial_pos = self.__parent["capacity"] - 1
         else:
             initial_pos = 0
         self.__phy_pos.append(initial_pos)
@@ -2232,10 +2479,14 @@ class HolderState:
         self.update_positions()
         if self.__phy_pos[0] < 1e-9:
             product = self.__prod.pop(0)
-            position = self.__phy_pos.pop(0)
+            _position = self.__phy_pos.pop(0)
         else:
-            logger.error("""no product ready at the end of holder (position of first product is {0})""".format(self.__phy_pos[0]))
-            product=None
+            logger.error(
+                _(
+                    "no product ready at the end of holder (position of first product is {p})"
+                ).format(p=self.__phy_pos[0])
+            )
+            product = None
         self.update_positions()
         return product
 
@@ -2253,14 +2504,30 @@ class HolderState:
         return self.__prod[0]
 
     def __repr__(self):
-        return repr(self.__last_time)+ repr(self.__phy_pos)+ repr(self.__prod)+ repr(self.__parent)
+        return (
+            repr(self.__last_time)
+            + repr(self.__phy_pos)
+            + repr(self.__prod)
+            + repr(self.__parent)
+        )
+
 
 class ObservationLogic(ABC):
-    def trigger(self, product_list: HolderState)->bool:
-        return False
+    @abstractmethod
+    def trigger(self, product_list: HolderState) -> bool:
+        """Called when the state of the holder change. Return True
+        if the observer detect a "raising edge" (i.e. a "presence" report should be generated)
+        """
 
+    @abstractmethod
     def response(self, product_list: HolderState) -> Report:
-        pass
+        """Generate a report according to the state of the holder."""
+
+    @abstractmethod
+    def is_gone(self, product_list: HolderState) -> bool:
+        """Called when the state of the holder change. Return True
+        if the observer detected a falling edge (i.e. a "presence" report should be generated)
+        """
 
 
 class FirstProductLogic(ObservationLogic):
@@ -2278,6 +2545,7 @@ class FirstProductLogic(ObservationLogic):
             case the events will have a parameter "present" with a boolean
             value.
     """
+
     def __init__(self, observer):
         self.__prod = None
         self.observer = observer
@@ -2289,38 +2557,53 @@ class FirstProductLogic(ObservationLogic):
         """
         product_list.update_positions()
         if product_list.is_first_ready():
-            if self.__prod is None or (self.__prod != None and product_list.get_first() != self.__prod):
+            if self.__prod is None or (
+                self.__prod != None and product_list.get_first() != self.__prod
+            ):
                 self.__prod = product_list.get_first()
-                logger.info(_("""product {pid} is ready at {time}""").format(pid=self.__prod.pid, time=self.observer.current_time()))
+                logger.info(
+                    _("""product {pid} is ready at {time}""").format(
+                        pid=self.__prod.pid, time=self.observer.current_time()
+                    )
+                )
                 return True
             else:
                 return False
         else:
-            logger.info(_("""no products ready at {time} ({internal_state})""").format(time=self.observer.current_time(), internal_state=product_list))
+            logger.info(
+                _("""no products ready at {time} ({internal_state})""").format(
+                    time=self.observer.current_time(), internal_state=product_list
+                )
+            )
             self.__prod = None
             return False
 
-    def is_gone(self, product_list: HolderState):
-        """Check if the product that triggered the observer is gone (and 
+    def is_gone(self, product_list: HolderState) -> bool:
+        """Check if the product that triggered the observer is gone (and
         thus that we need to report a product absence)"""
-        return self.__prod is None or (len(product_list) and self.__prod != product_list.get_first())
+        return bool(
+            self.__prod is None
+            or (len(product_list) and self.__prod != product_list.get_first())
+        )
 
     def response(self, product_list: HolderState) -> Report:
         """Return a list of reports to send"""
         assert self.__prod
-        report = Report(self.observer.fullname(),
-                        self.observer.properties['event_name'],
-                        location=self.observer.properties['holder'].fullname(),
-                        date=self.observer.get_sim().now)
-        if self.observer.properties['observe_type']:
-            report.how['productType'] = self.__prod.product_type
-        if self.observer['identify']:
-            report.how['productID'] = self.__prod.pid
-        if self.observer['observe_absence']:
-            report.how['present'] = True
+        report = Report(
+            self.observer.fullname(),
+            self.observer.properties["event_name"],
+            location=self.observer.properties["holder"].fullname(),
+            date=self.observer.get_sim().now,
+        )
+        if self.observer.properties["observe_type"]:
+            report.how["productType"] = self.__prod.product_type
+        if self.observer["identify"]:
+            report.how["productID"] = self.__prod.pid
+        if self.observer["observe_absence"]:
+            report.how["present"] = True
         return report
 
-        
+
 class PushObserver(Module):
     """
     An observer gives information about products.
@@ -2332,18 +2615,20 @@ class PushObserver(Module):
     Properties:
       event_name -- the name of the event which is raised
     """
+
     logic: ObservationLogic
 
     def __init__(
-            self,
-            model,
-            name,
-            event_name: str | None = None,
-            observe_type: bool = True,
-            identify: bool = False,
-            holder: Holder | None = None,
-            observe_absence: bool = False,
-            logic: ObservationLogic | None = None):
+        self,
+        model,
+        name,
+        event_name: str | None = None,
+        observe_type: bool = True,
+        identify: bool = False,
+        holder: Holder | None = None,
+        observe_absence: bool = False,
+        logic: ObservationLogic | None = None,
+    ):
         """Create a new instance of an Observer
 
         Observers take a list of products as inputs (from a product Holder).
@@ -2353,7 +2638,7 @@ class PushObserver(Module):
 
         Arguments:
             name -- module name
-            event_name -- the name of the event which is raised 
+            event_name -- the name of the event which is raised
                           (default = None, then the name of the observer is
                           used instead)
             observe_type -- True if products type should be included in
@@ -2366,32 +2651,35 @@ class PushObserver(Module):
                     with a boolean value. (default = False)
         """
         Module.__init__(self, model, name)
-        self.properties.add_with_display('event_name',
-                                         properties.Display.VALUE,
-                                         event_name or name,
-                                         _("Event Name"))
-        self.properties.add_with_display('holder',
-                                         properties.Display.REFERENCE,
-                                         holder,
-                                         _("Holder"))
+        self.properties.add_with_display(
+            "event_name", properties.Display.VALUE, event_name or name, _("Event Name")
+        )
+        self.properties.add_with_display(
+            "holder", properties.Display.REFERENCE, holder, _("Holder")
+        )
+
         def prop_changed(prop, module):
-            if prop == 'holder' and not module[prop] is None:
+            if prop == "holder" and not module[prop] is None:
                 module[prop].observers.append(module)
+
         self.connect(Module.PROPERTIES_CHANGE_SIGNAL, prop_changed)
         if holder != None:
             holder.observers.append(self)
-        self.properties.add_with_display('identify',
-                                         properties.Display.BOOL_VALUE,
-                                         identify,
-                                         _("Observe identity"))
-        self.properties.add_with_display('observe_type',
-                                         properties.Display.BOOL_VALUE,
-                                         observe_type,
-                                         _("Observe Type"))
-        self.properties.add_with_display('observe_absence',
-                                         properties.Display.BOOL_VALUE,
-                                         observe_absence,
-                                         _("Observe Absence"))
+        self.properties.add_with_display(
+            "identify", properties.Display.BOOL_VALUE, identify, _("Observe identity")
+        )
+        self.properties.add_with_display(
+            "observe_type",
+            properties.Display.BOOL_VALUE,
+            observe_type,
+            _("Observe Type"),
+        )
+        self.properties.add_with_display(
+            "observe_absence",
+            properties.Display.BOOL_VALUE,
+            observe_absence,
+            _("Observe Absence"),
+        )
         if logic:
             self.logic = logic
         else:
@@ -2402,10 +2690,10 @@ class PushObserver(Module):
     def initialize(self):
         """Make a module ready to be simulated"""
         Module.initialize(self)
-        self.process = self.ModuleProcess(sim=self.get_sim())
+        self.process = self.InternalModuleProcess(sim=self.get_sim())
         self.get_sim().process(self.process.run(self))
 
-    class ModuleProcess:
+    class InternalModuleProcess(ModuleProcess["PushObserver"]):
 
         def __init__(self, sim):
             self.env = sim
@@ -2415,18 +2703,28 @@ class PushObserver(Module):
 
         def __wait_and_reactivate(self, delay):
             delayed = self.env.now + delay
-            logger.info(_("t={now}: will reactivate observer at {delayed}").format(now=self.env.now,
-                                                                                   delayed=delayed))
+            logger.info(
+                _("t={now}: will reactivate observer at {delayed}").format(
+                    now=self.env.now, delayed=delayed
+                )
+            )
             yield self.env.timeout(delay)
             self.reactivate_dates.remove(delayed)
             self.__reactivate_now()
 
         def __reactivate_now(self):
-            logger.info(_("t={now}: reactivating obs (ev is {ev})").format(now=self.env.now,
-                                                                           ev=self.__reactivate))
+            logger.info(
+                _("t={now}: reactivating obs (ev is {ev})").format(
+                    now=self.env.now, ev=self.__reactivate
+                )
+            )
             self.__reactivate.succeed()
             self.__reactivate = self.env.event()
-            logger.info(_("""t={t}: observator reactivated; new reactivate event is {ev} """).format(t=self.env.now, ev=self.__reactivate))
+            logger.info(
+                _(
+                    """t={t}: observator reactivated; new reactivate event is {ev} """
+                ).format(t=self.env.now, ev=self.__reactivate)
+            )
 
         def reactivate(self, delay):
             if delay == 0:
@@ -2439,15 +2737,18 @@ class PushObserver(Module):
                 else:
                     logger.info("not adding reactivation: already running.")
 
-        def run(self, module):
+        def run(self, module: PushObserver):
             """Process Execution Method"""
+            assert module.report_socket
             while True:
                 if not module.logic.trigger(module.product_list):
                     logger.info(_("t={t}: product not ready").format(t=self.env.now))
-                    if self.last_report is not None and module.logic.is_gone(module.product_list):
+                    if self.last_report is not None and module.logic.is_gone(
+                        module.product_list
+                    ):
                         # send message about product no longer present
                         rp = self.last_report
-                        rp.how['present'] = False
+                        rp.how["present"] = False
                         yield module.report_socket.put(rp)
                         self.last_report = None
                     if len(module.product_list):
@@ -2460,17 +2761,24 @@ class PushObserver(Module):
                 else:
                     module.emit(Module.STATE_CHANGE_SIGNAL, True)
                     reports = module.logic.response(module.product_list)
-                    if module.properties['observe_absence']:
+                    if module.properties["observe_absence"]:
                         self.last_report = reports
                     logger.info(_("t={0}: observation done!").format(self.env.now))
                     yield module.report_socket.put(reports)
-                logger.info(_("""t={t}: observator passivated; waiting for event {ev} """).format(t=self.env.now, ev=self.reactivate))
+                logger.info(
+                    _(
+                        """t={t}: observator passivated; waiting for event {ev} """
+                    ).format(t=self.env.now, ev=self.reactivate)
+                )
                 # yield passivate, self
                 yield self.__reactivate
-                logger.info(_("t={t}: observator reactivated...").format(t=self.env.now))
+                logger.info(
+                    _("t={t}: observator reactivated...").format(t=self.env.now)
+                )
 
     def report_now(self):
         """Generate a report based on the current product queue"""
+        assert self.report_socket
         if self.logic.trigger(self.product_list):
             self.emit(Module.STATE_CHANGE_SIGNAL, True)
             reports = self.logic.response(self.product_list)
@@ -2493,34 +2801,35 @@ class MeasurementObserver(Actuator):
     attribute.
 
     """
-    produce_keyword: ClassVar[str] = 'measure'
+
+    produce_keyword: ClassVar[str] = "measure"
     program_keyword: ClassVar[list] = [
-        ('property',
-         properties.Display(
-            properties.Display.PHYSICAL_PROPERTIES_LIST,
-            _("Properties")))]
-    request_params: ClassVar[list[str]] = ['program']
+        (
+            "property",
+            properties.Display(
+                properties.Display.PHYSICAL_PROPERTIES_LIST, _("Properties")
+            ),
+        )
+    ]
+    request_params: ClassVar[list[str]] = ["program"]
 
     def __init__(self, model, name, event_name=None, holder=None):
         """Create e new intance of a PullObserver"""
         Actuator.__init__(self, model, name, self.MeasurementProcess)
         self.properties.add_with_display(
-            'event_name',
-            properties.Display.VALUE,
-            event_name or name,
-            ("Event Name"))
+            "event_name", properties.Display.VALUE, event_name or name, ("Event Name")
+        )
         self.properties.add_with_display(
-            'holder',
-            properties.Display.REFERENCE,
-            holder,
-            ("Holder"))
+            "holder", properties.Display.REFERENCE, holder, ("Holder")
+        )
         self.properties.add_with_display(
-            'program_table',
+            "program_table",
             properties.Display.PROGRAM_TABLE,
-            properties.ProgramTable(self.properties,
-                                    'program_table',
-                                    self.program_keyword),
-            ("Program table"))
+            properties.ProgramTable(
+                self.properties, "program_table", self.program_keyword
+            ),
+            ("Program table"),
+        )
         self.model.register_emulation_module(self)
 
     def initialize(self):
@@ -2536,32 +2845,40 @@ class MeasurementObserver(Actuator):
         def run(self, module: MeasurementObserver):
             """Process Execution Method"""
             if not module.report_socket or not module.request_socket:
-                raise EmulicaError(module, _("""This module has not be properly initialized"""))
-            if module.properties['holder'] is None:
+                raise EmulicaError(
+                    module, _("""This module has not be properly initialized""")
+                )
+            if module.properties["holder"] is None:
                 # TODO: raise exception
                 logger.error("no holder has been set")
-            product_list = module.properties['holder'].internal
+            product_list = module.properties["holder"].internal
             while True:
-                logger.debug(_(f"MeasureObserver {module.name} waiting for requests"))
+                logger.debug(
+                    _("MeasureObserver {name} waiting for requests").format(
+                        name=module.name
+                    )
+                )
                 request_cmd = yield module.request_socket.get()
                 logger.info(request_cmd)
                 now = module.current_time()
                 if request_cmd.when and request_cmd.when > now:
                     yield self.env.timeout(request_cmd.when - now)
                 if request_cmd.what != MeasurementObserver.produce_keyword:
-                    logger.warning(f"Measurement observer {module.name} received invalid request to do {request_cmd.what}")
+                    logger.warning(
+                        f"Measurement observer {module.name} received invalid request to do {request_cmd.what}"
+                    )
                     continue
-                if 'program' not in request_cmd.how:
-                    logger.warning(f"no program in request")
-                    continue    
-                program_name = request_cmd.how['program']
-                if program_name not in module.properties['program_table']:
+                if "program" not in request_cmd.how:
+                    logger.warning("no program in request")
+                    continue
+                program_name = request_cmd.how["program"]
+                if program_name not in module.properties["program_table"]:
                     logger.warning(f"program {program_name} not found")
                     continue
-                program = module.properties['program_table'][program_name]
-                attr_name = program.transform['property']
-                if 'cascade' in program.transform:
-                    cascade = program.transform['cascade']
+                program = module.properties["program_table"][program_name]
+                attr_name = program.transform["property"]
+                if "cascade" in program.transform:
+                    cascade = program.transform["cascade"]
                 else:
                     cascade = False
                 product_list.update_positions()
@@ -2572,10 +2889,12 @@ class MeasurementObserver(Actuator):
                     module.record_begin(program_name)
                     yield self.env.timeout(program.time(product=product))
 
-                    r = Report(module.fullname(),
-                       module['event_name'],
-                       location=module['holder'].fullname(),
-                       date=module.current_time())
+                    r = Report(
+                        module.fullname(),
+                        module["event_name"],
+                        location=module["holder"].fullname(),
+                        date=module.current_time(),
+                    )
                     # if property doesn't exist: use None
                     if attr_name in product.properties:
                         value = product[attr_name]
@@ -2609,8 +2928,9 @@ class PullObserver(Module):
     Attributes:
         logic -- the observation logic (an object with a response method)
     """
-    produce_keyword = 'observe'
-    request_params = []
+
+    produce_keyword: ClassVar[str] = "observe"
+    request_params: ClassVar[list[str]] = []
 
     class PositionLogic:
         """
@@ -2620,6 +2940,7 @@ class PullObserver(Module):
         Attributes:
 
         """
+
         def __init__(self, observer):
             """Create a new instance of a PositionLogic"""
             self.observer = observer
@@ -2629,32 +2950,32 @@ class PullObserver(Module):
 
         def response(self, product_list):
             """Return one report that give for each product its ID, type and
-             position"""
-            r = Report(self.observer.fullname(),
-                       self.observer['event_name'],
-                       location=self.observer['holder'].fullname(),
-                       date=self.observer.current_time())
+            position"""
+            r = Report(
+                self.observer.fullname(),
+                self.observer["event_name"],
+                location=self.observer["holder"].fullname(),
+                date=self.observer.current_time(),
+            )
             id_by_position = {}
             type_by_position = {}
             for position, product in product_list.positions():
                 id_by_position[position] = product.pid
                 type_by_position[position] = product.product_type
-            r.how['ID_by_position'] = id_by_position
-            r.how['Type_by_position'] = type_by_position
+            r.how["ID_by_position"] = id_by_position
+            r.how["Type_by_position"] = type_by_position
             return r
 
     def __init__(self, model, name, event_name=None, holder=None):
         """Create e new intance of a PullObserver"""
         Module.__init__(self, model, name)
         self.logic = PullObserver.PositionLogic(self)
-        self.properties.add_with_display('event_name',
-                                         properties.Display.VALUE,
-                                         event_name or name,
-                                         _("Event Name"))
-        self.properties.add_with_display('holder',
-                                         properties.Display.REFERENCE,
-                                         holder,
-                                         _("Holder"))
+        self.properties.add_with_display(
+            "event_name", properties.Display.VALUE, event_name or name, _("Event Name")
+        )
+        self.properties.add_with_display(
+            "holder", properties.Display.REFERENCE, holder, _("Holder")
+        )
         self.model.register_emulation_module(self)
 
     def initialize(self):
@@ -2669,10 +2990,10 @@ class PullObserver(Module):
 
         def run(self, module):
             """Process Execution Method"""
-            if module.properties['holder'] is None:
+            if module.properties["holder"] is None:
                 # TODO: raise exception
                 logger.error("no holder has been set")
-            product_list = module.properties['holder'].internal
+            product_list = module.properties["holder"].internal
             while True:
                 request_cmd = yield module.request_socket.get()
                 logger.info(request_cmd)
@@ -2695,12 +3016,18 @@ class EmulicaError(Exception):
             value of now() is used)
         exception -- the error message
     """
+
     def __init__(self, module, exception=None, err_time=None):
         if exception:
             self.module = module
             self.err_time = err_time or module.model.current_time()
             self.exception = exception
-            Exception.__init__(self, _("""(module {name}, t={time}): {message}""").format(name=self.module.name, time=self.err_time, message=self.exception))
+            Exception.__init__(
+                self,
+                _("""(module {name}, t={time}): {message}""").format(
+                    name=self.module.name, time=self.err_time, message=self.exception
+                ),
+            )
         else:
             # in this case, module is a string
             Exception.__init__(self, module)
@@ -2717,13 +3044,13 @@ def wait_idle(report_socket: simpy.Store) -> Generator[simpy.Event, Report, None
     finished = False
     while not finished:
         event = yield report_socket.get()
-        finished = (event.what == 'idle')
+        finished = event.what == "idle"
 
 
 def execute(model: Model, name: str, operation, prog):
     m = model.modules[name]
     rp = m.create_report_socket(multiple_observation=True)
-    q = Request(name, operation, params={'program': prog})
+    q = Request(name, operation, params={"program": prog})
     yield m.request_socket.put(q)
     ev = yield rp.get()
     # print(ev)

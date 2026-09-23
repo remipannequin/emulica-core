@@ -35,7 +35,7 @@ import gettext
 gettext.textdomain('emulica')
 _ = gettext.gettext
 
-class EmuFile(object):
+class EmuFile:
     """This class enable to read or write Emulica files."""
     def __init__(self, filename, mode='r', parent_model=None, name='main'):
         """Create a new instance of a EmuFile file.
@@ -98,7 +98,7 @@ class EmuFile(object):
     def get_properties(self):
         """Return a dictionary of the model and submodels properties. Models are
         identified by their names (the top-model name is 'main')"""
-        props = dict()
+        props = {}
         props[self.name] = self.__props
         for (name, gsf) in self.efile.submodels.items(): 
             for (name, prop) in gsf.get_properties().items():
@@ -158,7 +158,7 @@ class EmuFile(object):
             self.zfile.close()
 
 
-class EmulationWriter(object):
+class EmulationWriter:
     """This class write an emulation model as an xml string"""
     def __init__(self, model):
         """Create a new instance of a emuML.EmulationFile.
@@ -187,7 +187,7 @@ class EmulationWriter(object):
                 mod_root.append(self.marshall_submodel(mod))
             else:
                 mod_root.append(self.marshall_module(mod))
-        tree = ElementTree(root)
+        _tree = ElementTree(root)
         return tostring(root)
 
     def marshall_submodel(self, module):
@@ -200,7 +200,7 @@ class EmulationWriter(object):
             prop_elt = SubElement(submodel_elt, "property")
             prop_elt.attrib["name"] = name
             self.marshall_value(prop_elt, prop)
-            logger.debug("marshaling attribute {0} with value {1} for module {2}".format(name, prop, module.name))
+            logger.debug(f"marshaling attribute {name} with value {prop} for module {module.name}")
         return submodel_elt
 
     def marshall_module(self, module):
@@ -217,7 +217,7 @@ class EmulationWriter(object):
             prop_elt = SubElement(mod_elt, "property")
             prop_elt.attrib["name"] = name
             self.marshall_value(prop_elt, prop)
-            logger.debug("marshaling attribute {0} with value {1} for module {2}".format(name, prop, module.name))
+            logger.debug(f"marshaling attribute {name} with value {prop} for module {module.name}")
         return mod_elt
 
 
@@ -315,7 +315,7 @@ class EmulationWriter(object):
             self.marshall_value(change, value)
 
 
-class EmulationParser(object):
+class EmulationParser:
     """This class can be used to get an Emulation Model from an xml file."""
     def __init__(self, string, model = None, parent = None, name = 'main', path = None):
         """Create a new instance of a emuML.EmulationParser. When the object is 
@@ -335,12 +335,16 @@ class EmulationParser(object):
         from xml.etree.ElementTree import fromstring
         self.tree = fromstring(string)
         self.model = model or emulation.Model(parent = parent, name = name, path = path)
-        self.submodels = dict()
+        self.submodels = {}
         mod_root = self.tree.find("modules")
+        if mod_root is None:
+            raise ValueError("missing required modules element")
         for submodel_elt in mod_root.findall("submodel"):
             #try loading emu file for every submodels
             sub_path = submodel_elt.get('path')
-            #TODO If sub_path is a relative pathname, interpret it where the current model is
+            if sub_path is None:
+                raise ValueError("missing required path attribute for submodel")
+            # If sub_path is a relative pathname, interpret it where the current model is
             if not os.path.isabs(sub_path):
                 base = os.path.dirname(path)
                 sub_path = os.path.join(base, sub_path)
@@ -348,11 +352,11 @@ class EmulationParser(object):
             gsf = EmuFile(sub_path, 'r', parent_model = self.model, name = sub_name)
             #TODO: if opening fails, add name to a list of broken submodels
             self.submodels[sub_name] = gsf
-        self.renaming = dict()
+        self.renaming = {}
     
     def load_submodels(self):
         """Load submodels in the model"""
-        for (name, gsf) in self.submodels.items():
+        for gsf in self.submodels.values():
             (submodel, subcontrol) = gsf.read()
             #compile and register control in model
             compile_control(submodel, subcontrol)    
@@ -370,8 +374,10 @@ class EmulationParser(object):
         """
         
         mod_root = self.tree.find("modules")
+        if mod_root is None:
+            raise ValueError("missing required modules element")
         mod_list = []
-        properties_elt = dict()
+        properties_elt = {}
         #loads submodels first (if any)
         self.load_submodels()
         #loads modules
@@ -448,7 +454,7 @@ class EmulationParser(object):
                 return element.text
                 
         elif element.tag == 'value-list':
-            value = list()
+            value = []
             for child in element:
                 value.append(self.parse_value(props, root_prop_name, child))
             return value
@@ -465,7 +471,7 @@ class EmulationParser(object):
             return self.parse_change(props, root_prop_name, element)
         else:
             #error case
-            logger.warning("errror: unknow tag {0}".format(element.tag))
+            logger.warning(f"errror: unknow tag {element.tag}")
 
     def parse_prog(self, props, root_prop_name, element):
         """Parse a program table and return the resulting object.
@@ -494,7 +500,7 @@ class EmulationParser(object):
         for program in element.findall('program'):
             delay = program.get("delay")
             #get transform
-            transform = dict()
+            transform = {}
             for elt in program.findall('transform'):
                 value = self.parse_child_as_value(props, root_prop_name, elt)
                 transform[elt.get("name")] = value      
@@ -557,11 +563,11 @@ def compile_control(model, source, **kwargs):
     """
     code = compile(source,'<control buffer>', 'exec')
     g = globals()
-    env = dict()
+    env = {}
     env['emulation'] = emulation
     env['Request'] = emulation.Request
     env['Report'] = emulation.Report
-    l = dict()
+    l = {}
     exec(code, env, l)
     logger.info(_("control code compilation sucessfull"))
     if not 'initialize_control' in l:
@@ -607,21 +613,19 @@ def save(model, filename=None):
     if filename is None:
         return writer.write()
     else:
-        try:
-            efile = open(filename, 'w')
+        with open(filename, 'wb') as efile:
             content = writer.write()
             efile.write(content)
-        finally:
-            efile.close()
+        
 
 def load(filename):
     """Convenience function that returns a new Model from a file"""
-    f = open(filename, 'r')
-    content = f.read()
-    f.close()
-    efile = EmulationParser(content, path = filename)
-    efile.parse()
-    return efile.model
+    with open(filename, 'r') as f:
+        content = f.read()
+        f.close()
+        efile = EmulationParser(content, path = filename)
+        efile.parse()
+        return efile.model
 
 def parse_request(message):
     """Parse a XML message and return a Request instance
@@ -638,7 +642,7 @@ def parse_request(message):
         root = fromstring(message)
     except Exception as message:
         raise EmuMLError(message)
-    attributes = dict()
+    attributes = {}
     elt = root.find('who')
     if elt == None: 
         raise EmuMLError("request message does not specify who must execute it")
@@ -649,7 +653,7 @@ def parse_request(message):
     what = elt.text
     rq = emulation.Request(who, what)
     elt = root.find("how")
-    if not elt == None:
+    if elt != None:
         for e in elt.findall("element"):
             try:
                 value = e.text
@@ -657,16 +661,16 @@ def parse_request(message):
                 value = e.text
             rq.how[e.attrib["name"]] = value
     elt = root.find("where")
-    if not elt == None:
+    if elt != None:
         rq.where = elt.text
     elt = root.find("when")
-    if not elt == None:
+    if elt != None:
         try:
             rq.when = float(elt.text)
         except ValueError:
-            raise EmuMLError("""'{0}' could not be recognized as a date (float)""".format(elt.text))
+            raise EmuMLError(f"'{elt.text}' could not be recognized as a date (float)")
     elt = root.find("why")
-    if not elt == None:
+    if elt != None:
         rq.why = elt.text
     return rq
 
@@ -685,7 +689,7 @@ def parse_report(message):
         root = fromstring(message)
     except Exception as message:
         raise EmuMLError(message)
-    attributes = dict()
+    attributes = {}
     elt = root.find('who')
     if elt == None: 
         raise EmuMLError("request message does not specify who must execute it")
@@ -696,7 +700,7 @@ def parse_report(message):
     what = elt.text
     rp = emulation.Report(who, what)
     elt = root.find("how")
-    if not elt == None:
+    if elt != None:
         for e in elt.findall("element"):
             try:
                 value = eval(e.text)
@@ -704,16 +708,16 @@ def parse_report(message):
                 value = e.text
             rp.how[e.attrib["name"]] = value
     elt = root.find("where")
-    if not elt == None:
+    if elt != None:
         rp.where = elt.text
     elt = root.find("when")
-    if not elt == None:
+    if elt != None:
         try:
             rp.when = float(elt.text)
         except ValueError:
-            raise EmuMLError("""'{0}' could not be recognized as a date (float)""".format(elt.text))
+            raise EmuMLError(f"'{elt.text}' could not be recognized as a date (float)")
     elt = root.find("why")
-    if not elt == None:
+    if elt != None:
         rp.why = elt.text
     return rp
 

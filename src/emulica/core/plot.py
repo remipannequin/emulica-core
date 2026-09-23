@@ -21,7 +21,6 @@
 
 import logging
 
-import matplotlib
 from matplotlib import cm, colors, figure, patches
 
 #import cairo
@@ -31,10 +30,12 @@ from matplotlib.backends.backend_pdf import FigureCanvas
 logger = logging.getLogger('emulica.plot')
 
 import gettext
+import math
+
 gettext.textdomain('emulica')
 _ = gettext.gettext
 
-class Monitor(object):
+class Monitor:
     """ Collect time series of values
     Attributes:
         env - the simulation runtime
@@ -80,7 +81,7 @@ class Monitor(object):
         return result / now
 
 
-class HolderChart(object):
+class HolderChart:
     """A graph that show holders occupation as a function of time. several
     Holder can be displayed on the same graph
     """
@@ -92,7 +93,7 @@ class HolderChart(object):
         self.plot = self.__fig.add_subplot(111)
         self.lines = []
         self.labels = []
-        self.legend = dict()
+        self.legend = {}
         self.max = 0
         self.t_end = 0
 
@@ -154,7 +155,7 @@ class HolderChart(object):
         self.__fig.savefig(filename, dpi=100)
 
 
-class ProductChart(object):
+class ProductChart:
     """
     A gantt chart that focus on products
     """
@@ -165,7 +166,7 @@ class ProductChart(object):
         self.__fig = figure.Figure()
         self.plot = self.__fig.add_subplot(111)
         self.rows = []
-        self.legend = dict()
+        self.legend = {}
         self.colormap = cm.ScalarMappable(cmap=cm.gist_rainbow)
         self.colormap.set_clim(0, 10)
 
@@ -196,7 +197,7 @@ class ProductChart(object):
         #draw line and annotations for
         for shape_tr in prod.shape_history:
             self.plot.hlines([y + 0.35], [shape_tr[0]], [shape_tr[1]], lw=3)
-            self.plot.text(shape_tr[0], y + 0.37, "{0}, {1}".format(shape_tr[2], shape_tr[3]))
+            self.plot.text(shape_tr[0], y + 0.37, f"{shape_tr[2]}, {shape_tr[3]}")
         #draw lines for create time and dispose time
         self.plot.vlines([prod.create_time, prod.dispose_time], [y], [y+0.5], lw=3)
         self.rows.append(prod.pid)
@@ -225,7 +226,7 @@ class ProductChart(object):
         return canvas
 
 
-class Legend(object):
+class Legend:
     def __init__(self, data):
         """Create a new plot to display legend entries"""
         self.data = data
@@ -236,12 +237,11 @@ class Legend(object):
     def __create_plot(self):
         self.plot.set_ylim(0, len(self.data)*1.5)
         self.plot.set_xlim(0, 10)
-        i = 0
-        for (t, c) in self.data.items():
+        
+        for i, (t, c) in enumerate(self.data.items()):
             rect = patches.Rectangle((0, i*1.5), 1, 1, edgecolor='black', facecolor=c)
             self.plot.add_patch(rect)
             self.plot.annotate(t, (2, i*1.5+0.3))
-            i += 1
 
     def save(self, filename, size=(8, 4)):
         """save the chart in a file"""
@@ -258,7 +258,7 @@ class Legend(object):
         return canvas
 
 
-class GanttChart(object):
+class GanttChart:
     """
     A Gantt chart showing colored horizontal bar to show activity of resources...
 
@@ -283,8 +283,8 @@ class GanttChart(object):
 
     def process_trace(self, name, trace):
         """Return a condensed trace"""
-        failures = list()
-        condensed = list()
+        failures = []
+        condensed = []
         epsilon = pow(10, -6)
         if trace:
             #remove failures from the list
@@ -311,7 +311,7 @@ class GanttChart(object):
             condensed.append((float(start), float(end), p))
             #add legend entries
             for (start, end, p) in condensed:
-                if not p in self.legend.keys():
+                if not p in self.legend:
                     self.legend[p] = color_from_int(self.colormap, len(self.legend))
         else:
             condensed.append((0, 0, 'failure'))
@@ -377,13 +377,12 @@ def color_from_int(colormap, n):
     if n is lower than 10, the nth element of the colormap is returned, if greater, there is
     a shift added to avoid same color: 1/2 (11-20), 1/4(21-30), 3/4, 1/16, 3/16, 5/16, ...
     """
-    from math import log, floor
     seq = n % 10
     if seq > 10:
         r = n//10
-        p = floor(log(r, 2))
+        p = math.floor(math.log2(r))
         shift = (2 * (r - pow(2, p)) + 1)/(pow(2, p + 1))
     else:
         shift = 0
-    return colormap.to_rgba((seq+shift))
+    return colormap.to_rgba(seq+shift)
 
