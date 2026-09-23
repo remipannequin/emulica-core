@@ -1,4 +1,3 @@
-# -*- Mode: Python; coding: utf-8; indent-tabs-mode: nil; tab-width: 4 -*-
 # ## BEGIN LICENSE
 # Copyright (C) 2013 Rémi Pannequin, Centre de Recherche en Automatique de Nancy
 # remi.pannequin@univ-lorraine.fr
@@ -21,16 +20,18 @@ running emulation model across a network.
 """
 
 
-from . import emuML, emulation
-import time
-import threading
-import traceback
-import sys
-from twisted.protocols.basic import LineReceiver
-from twisted.internet.protocol import Factory
-from twisted.internet import reactor
-import logging
 import copy
+import logging
+import sys
+import threading
+import time
+import traceback
+
+from twisted.internet import reactor
+from twisted.internet.protocol import Factory
+from twisted.protocols.basic import LineReceiver
+
+from . import emulation, emuML
 
 EVENT_TIME = 1
 EVENT_FINISH = 2
@@ -42,6 +43,7 @@ ACTIONS = ['start', 'stop', 'resume', 'pause']
 logger = logging.getLogger('emulica.controler')
 
 import gettext
+
 gettext.textdomain('emulica')
 _ = gettext.gettext
 
@@ -70,7 +72,7 @@ class TimeControler(threading.Thread):
                      NB: the tb is the result of the extract_tb of module traceback
     """
 
-    def __init__(self, model, real_time=False, rt_factor=1., until=0, step=-1):
+    def __init__(self, model, real_time=False, rt_factor: float = 1., until: float = 0, step=-1):
         """Create a new instance of a TimeControler
  
         Arguments:
@@ -90,7 +92,7 @@ class TimeControler(threading.Thread):
             self.step = 1 / rt_factor
         else:
             self.step = step
-        self.setDaemon(True)
+        self.daemon = True
         self.paused = False
         self.finished = False
         self.__pause_condition = threading.Condition()

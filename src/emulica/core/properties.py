@@ -1,4 +1,3 @@
-# -*- Mode: Python; coding: utf-8; indent-tabs-mode: nil; tab-width: 4 -*-
 ### BEGIN LICENSE
 # Copyright (C) 2013 Rémi Pannequin, Centre de Recherche en Automatique de
 # Nancy remi.pannequin@univ-lorraine.fr
@@ -19,14 +18,15 @@ This module contain classes related to the creation, management and displaying o
 properties in emulica.
 """
 
-import random
 import logging
+import random
 
 from emulica.core import emulation
 
 logger = logging.getLogger('emulica.properties')
 
 import gettext
+
 gettext.textdomain('emulica')
 _ = gettext.gettext
 

@@ -1,4 +1,3 @@
-# -*- Mode: Python; coding: utf-8; indent-tabs-mode: nil; tab-width: 4 -*-
 ### BEGIN LICENSE
 # Copyright (C) 2013 Rémi Pannequin, Centre de Recherche en Automatique de
 # Nancy remi.pannequin@univ-lorraine.fr
@@ -20,15 +19,19 @@ This module contains utilities to load and save emulica models in XML format.
 Only module *configuration* is written : the state of a particular module 
 is ignored.
 """
+import logging
 import os.path
-from xml.etree.ElementTree import ElementTree, Element, SubElement
+import pickle
+import zipfile
+from xml.etree.ElementTree import Element, ElementTree, SubElement
+
 #ElementTree._namespace_map["http://www.w3.org/2001/XMLSchema"] = 'xs'
 from emulica.core import emulation, properties
-import logging, zipfile, pickle
 
 logger = logging.getLogger('emulica.emuML')
 
 import gettext
+
 gettext.textdomain('emulica')
 _ = gettext.gettext
 

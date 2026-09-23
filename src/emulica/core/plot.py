@@ -1,4 +1,3 @@
-# -*- Mode: Python; coding: utf-8; indent-tabs-mode: nil; tab-width: 4 -*-
 ### BEGIN LICENSE
 # Copyright (C) 2013 Rémi Pannequin, Centre de Recherche en Automatique
 # de Nancy remi.pannequin@univ-lorraine.fr
@@ -21,8 +20,10 @@
 
 
 import logging
+
 import matplotlib
-from matplotlib import figure, patches, colors, cm
+from matplotlib import cm, colors, figure, patches
+
 #import cairo
 #matplotlib.use('GTK3Cairo')
 from matplotlib.backends.backend_pdf import FigureCanvas

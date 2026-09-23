@@ -1,4 +1,3 @@
-# -*- Mode: Python; coding: utf-8; indent-tabs-mode: nil; tab-width: 4 -*-
 # ## BEGIN LICENSE
 # Copyright (C) 2013 Rémi Pannequin, Centre de Recherche en Automatique de
 # Nancy remi.pannequin@univ-lorraine.fr
@@ -52,27 +51,29 @@ Exceptions:
     EmulicaError -- Raised when an excecution occurs during emulation
 
 """
+from __future__ import annotations
 
-from typing import Optional, Type, Union, Generator
-from abc import ABC, abstractmethod
-
-import random
-import logging
 import copy
+import logging
+import random
+from abc import ABC, abstractmethod
+from collections.abc import Generator
+from typing import ClassVar, Optional, Union
 
 import simpy
+
 from . import properties
-from . plot import Monitor
+from .plot import Monitor
 
 logger = logging.getLogger('emulica.emulation')
 
-
 import gettext
+
 gettext.textdomain('emulica')
 _ = gettext.gettext
 
 
-class Module(object):
+class Module:
     """A module is a part of a model. It is identified by its name. This class
     is abstract : it is implemented by modelling primitives (see below) and
     Models (to represent more complex objects).
@@ -119,9 +120,9 @@ class Module(object):
         self.model = model
         self.name = name
         self.properties = properties.Registry(self, self.model.rng)
-        self.__listeners = {Module.STATE_CHANGE_SIGNAL: dict(),
-                            Module.PROPERTIES_CHANGE_SIGNAL: dict(),
-                            Module.NAME_CHANGE_SIGNAL: dict()}
+        self.__listeners = {Module.STATE_CHANGE_SIGNAL: {},
+                            Module.PROPERTIES_CHANGE_SIGNAL: {},
+                            Module.NAME_CHANGE_SIGNAL: {}}
         self.accept_observer = True
         self.__multiplier = None
         self.report_socket = None
@@ -132,7 +133,7 @@ class Module(object):
         'submodel1.submodel2.module', or 'module2' or 'submodel1.submodel2'"""
         if self.model.is_main:
             return self.name
-        return '.'.join([self.model.fullname(), self.name])
+        return f'{self.model.fullname()}.{self.name}'
 
     def is_model(self) -> bool:
         """Return True if this module is a model.
@@ -153,7 +154,7 @@ class Module(object):
         Raise:
             EmulicaError -- if the name is already used in the model
         """
-        if new_name in self.model.modules.keys():
+        if new_name in self.model.modules:
             raise EmulicaError(
                 self,
                 _(f"Cannot rename module {self.name} in {new_name}: there is already a module of this name."))
@@ -239,7 +240,7 @@ class Module(object):
 
     def register_signal(self, signal_name):
         """Register a new signal."""
-        self.__listeners[signal_name] = dict()
+        self.__listeners[signal_name] = {}
 
     def __getitem__(self, name):
         """Provide convenient access to the properties of the module."""
@@ -284,7 +285,7 @@ class Model(Module):
             self,
             parent: Optional['Model'] = None,
             name='main',
-            path: Optional[str] = None,
+            path: str | None = None,
             step=False):
         """Initialize the discrete-events simulation core, and activate all
         modules. if it is not specified, seeding is made from system time or
@@ -304,31 +305,31 @@ class Model(Module):
             Module.__init__(self, parent, name)
         self.register_signal('module-added')
         self.register_signal('module-removed')
-        self.modules = dict()
-        self.control_classes = list()
-        self.control_system = list()
-        self.control_func = list()
-        self.inputs = dict()
+        self.modules = {}
+        self.control_classes = []
+        self.control_system = []
+        self.control_func = []
+        self.inputs = {}
         if parent is not None:
             self.products = parent.products
             # if not path:
             #    logger.warning(_("a default path will be used"))
-            self.path = path or '{0}.emu'.format(name)
+            self.path = path or f'{name}.emu'
             self.model.register_emulation_module(self)
         else:
             self.__next_pid = 1
-            self.products = dict()
+            self.products = {}
 
     def module_list(self):
         """Return the list of modules in this model, and in its submodels"""
-        l = list()
+        l = []
         for mod in self.modules.values():
             l.append(mod)
             if mod.is_model():
                 l.extend(mod.module_list())
         return l
 
-    def get_module(self, name) -> Optional[Module]:
+    def get_module(self, name) -> Module | None:
         """Return a module belonging to this model, or to one of its submodels.
 
         Arguments:
@@ -364,7 +365,7 @@ class Model(Module):
         names = name.split('.', 1)
         if len(names) == 1:
             if self.is_model():
-                return names[0] in self.modules.keys()
+                return names[0] in self.modules
             else:
                 raise EmulicaError(self, _("""Invalid module name: {0}. Not present in model""").format(name))
         else:
@@ -385,7 +386,7 @@ class Model(Module):
             value = module.properties.get(prop_name)
             self.properties.add_with_display(name, display.type, value)
             # link the modules property to the model property
-            module.properties[prop_name] = "model['{0}']".format(name)
+            module.properties[prop_name] = f"model['{name}']"
             module.properties.set_auto_eval(prop_name)
 
     def emulate(
@@ -456,9 +457,9 @@ class Model(Module):
         self.root_event = self.sim.event()
         # self.sim.initialize()
         # clean products registry
-        self.products = dict()
+        self.products = {}
         self.__next_pid = 1
-        self.control_system = list()
+        self.control_system = []
         # modules activation
         self.initialize()
         for mod in self.module_list():
@@ -511,7 +512,7 @@ class Model(Module):
             the modules fully qualified name
         """
         name = module.name
-        if name in self.modules.keys():
+        if name in self.modules:
             raise EmulicaError(
                 self,
                 _("""Cannot create module {0}: there is already a module of this name""").format(name))
@@ -521,7 +522,7 @@ class Model(Module):
         self.modules[name] = module
         if module.is_model():
             module.apply_inputs()
-        logger.debug("module {0} added to the model".format(module.name))
+        logger.debug(f"module {module.name} added to the model")
         self.emit('module-added', self, module)
 
     def unregister_emulation_module(self, name):
@@ -549,7 +550,7 @@ class Model(Module):
             def run(self, request, receiver):
                 """P.E.M. : put the request in the receiver queue and finish"""
                 yield receiver.request_socket.put(request)
-        logger.info(_("inserting request for module {0}".format(request.who)))
+        logger.info(_(f"inserting request for module {request.who}"))
         receiver = self.get_module(request.who)
         insert_process = Dispatcher()
         self.sim.process(insert_process.run(request, receiver))
@@ -601,7 +602,7 @@ class Model(Module):
             return self.model.top_level()
         
 
-class EventMultiplier(object):
+class EventMultiplier:
     """
     An EventMultiplier is used internally to enable several client to get
     Report from a module.
@@ -613,7 +614,7 @@ class EventMultiplier(object):
         """
         self.env = sim
         self.source = source_socket
-        self.clients = list()
+        self.clients = []
 
     def run(self):
         """Process Execution Method"""
@@ -641,7 +642,7 @@ class EventMultiplier(object):
         self.clients.append(client)
 
 
-class Product(object):
+class Product:
     """A product is an entity that moves in the emulated system
     It is identified by a productID, a productType, and a set of physical
     properties. Physical properties can be accessed with as items (for instance
@@ -694,11 +695,11 @@ class Product(object):
         self.dispose_time = 0
         self.product_type = product_type
         self.properties = properties.Registry(self, model.rng)
-        # self.attributes = dict()
-        self.components = dict()
-        self.space_history = list()
-        self.shape_history = list()
-        self.composition_history = list()
+        # self.attributes = {}
+        self.components = {}
+        self.space_history = []
+        self.shape_history = []
+        self.composition_history = []
         self.__active = True
         logger.info(_(f"product {self.pid} created at {self.create_time}"))
 
@@ -776,7 +777,7 @@ class Product(object):
 
         if head not in self.components:
             # warning, requisted component does *not* exist
-            raise EmulicaError(self.model, _(f"no component named {key} inside product {self.pid}, type {self.product_type}"))
+            raise EmulicaError(self.model, _("no component named {key} inside product {p_id}, type {p_type}").format(key=key, p_id=self.pid, p_type=self.product_type))
         component = self.components[head]
         if remain:
             # search no finished, recursive call
@@ -807,7 +808,7 @@ class Product(object):
         return result
 
 
-class Request(object):
+class Request:
     """
     A request triggers a change in the meulation model
     It has six attributes: (who, where, why, how, when, what)
@@ -839,7 +840,7 @@ class Request(object):
         """
         self.who = actor
         self.where = location or actor
-        self.how = params or dict()
+        self.how = params or {}
         self.why = comment
         self.what = action
         self.when = date
@@ -849,7 +850,7 @@ class Request(object):
         s = _("Request {what} to {who} at t={when}").format(what=self.what,
                                                             who=self.who,
                                                             when=self.when)
-        opt_param = list()
+        opt_param = []
         if self.how:
             opt_param.append(_("parameters={0}").format(str(self.how)))
         if self.where:
@@ -870,7 +871,7 @@ class Request(object):
         return True
 
 
-class Report(object):
+class Report:
     """A report give information about an event that has occured in the
     emulation model. It has six attributes: (who, where, why, how, when, what)
 
@@ -905,7 +906,7 @@ class Report(object):
         self.what = event
         self.when = date
         self.where = location or source
-        self.how = params or dict()
+        self.how = params or {}
         self.why = comment
 
     def __eq__(self, other):
@@ -922,7 +923,7 @@ class Report(object):
         s = _("Report {what} from {who} at t={when}").format(what=self.what,
                                                              who=self.who,
                                                              when=self.when)
-        opt_param = list()
+        opt_param = []
         if self.how:
             opt_param.append(_("parameters={0}").format(str(self.how)))
         if self.where:
@@ -963,7 +964,7 @@ class ModuleProcess(ABC):
         self.env = sim
 
     @abstractmethod
-    def run(self, module: Module) -> Generator[simpy.Event, Union[Report, Request], None]:
+    def run(self, module: Module) -> Generator[simpy.Event, Report | Request, None]:
         """This should not be called directly"""
         pass
 
@@ -977,11 +978,11 @@ class Actuator(Module):
         trace -- execution trace. A list of tupple of the form '(begin, end, state)'
         performance_ratio -- a positive float that represent the performance ratio
     """
-    def __init__(self, model: Model, name: str, module_proc_class: Type[ModuleProcess]):
+    def __init__(self, model: Model, name: str, module_proc_class: type[ModuleProcess]):
         """Create an Actuator."""
         Module.__init__(self, model, name)
-        self.trace = list()
-        self.__rec = list()
+        self.trace = []
+        self.__rec = []
         self.performance_ratio = 1.
         self.must_interrupt = False
         self.process_class = module_proc_class
@@ -1015,8 +1016,8 @@ class Actuator(Module):
         """Make a module ready to be simulated"""
         Module.initialize(self)
         # reset traces
-        self.trace = list()
-        self.__rec = list()
+        self.trace = []
+        self.__rec = []
         # reset perf ratio
         self.performance_ratio = 1.
         ## this resource is used to apply faillures on an actuation process
@@ -1096,7 +1097,7 @@ class Failure(Module):
 
     request_params = []
 
-    def __init__(self, model, name, mtbf=None, mttr=None, actuators=list()):
+    def __init__(self, model, name, mtbf=None, mttr=None, actuators=[]):
         """Instanciate a new Failure object
         """
         Module.__init__(self, model, name)
@@ -1141,7 +1142,7 @@ class Failure(Module):
         return value
 
     def add_actuator(self, actuator):
-        self.process_list.append(actuators)
+        self.properties["process_list"].append(actuator)
 
     def initialize(self):
         """Make a module ready to be simulated"""
@@ -1249,6 +1250,7 @@ class CreateAct(Actuator):
                     module,
                     _("""This module has not be properly initialized: destination has not been set"""))
                 raise exp
+            assert module.request_socket
             while True:
                 # wait for a request to arrive
                 request_cmd = yield module.request_socket.get()
@@ -1300,8 +1302,8 @@ class DisposeAct(Actuator):
         EmulicaError -- if destination is None when the module is activated
     """
 
-    produce_keyword = 'dispose'
-    request_params = []
+    produce_keyword: ClassVar[str] = 'dispose'
+    request_params: ClassVar[list] = []
 
     def __init__(self, model, name, source=None):
         """instanciate a new Dispose actuator module"""
@@ -1358,15 +1360,14 @@ class SpaceAct(Actuator):
         setup -- Setup Matrix
         program -- programm currently set up
     """
-
-    produce_keyword = 'move'
-    program_keyword = [('source',
+    produce_keyword: ClassVar[str] = 'move'
+    program_keyword: ClassVar = [('source',
                         properties.Display(properties.Display.REFERENCE,
                                            _("Source"))),
                        ('destination',
                         properties.Display(properties.Display.REFERENCE,
                                            _("Destination")))]
-    request_params = ['program']
+    request_params: ClassVar[list[str]] = ['program']
 
     def __init__(self, model, name):
         Actuator.__init__(self, model, name, self.SpaceProcess)
@@ -1403,7 +1404,7 @@ class SpaceAct(Actuator):
                     yield self.env.timeout(request_cmd.when - now)
                 # if requested action is 'setup', perform setup
                 new_program = request_cmd.how['program']
-                if new_program not in module.properties['program_table'].keys():
+                if new_program not in module.properties['program_table']:
                     raise EmulicaError(module,
                                        _("program {0} is not in the program table".format(new_program)))
                 if request_cmd.what == 'setup' or (request_cmd.what == SpaceAct.produce_keyword and module.program != new_program):
@@ -1411,8 +1412,7 @@ class SpaceAct(Actuator):
                                                                              t=self.env.now))
                     implicit = (module.program != new_program)
                     # TODO: replace with yield from statement
-                    for yield_elt in self.__setup(new_program, module, implicit):
-                        yield yield_elt
+                    yield from self.__setup(new_program, module, implicit)
                 # if requested action is 'produce', perform setup if needed,
                 # and transform the product
                 if request_cmd.what == SpaceAct.produce_keyword:
@@ -1474,8 +1474,7 @@ class SpaceAct(Actuator):
                     dest = module.properties['program_table'][module.program].transform['destination']
                     # no need to lock destination (done in put_product)
                     # put product in destination holder
-                    for ev in dest.put_product(product):
-                        yield ev
+                    yield from dest.put_product(product)
                     # release program's resources
                     for res, rq in prog_res_rq.items():
                         res.release(rq)
@@ -1493,7 +1492,7 @@ class SpaceAct(Actuator):
             """Generate SimPy signals to execute a setup.
             If implicit is true, the setup is *not* reported.
             """
-            if not new_program in module.properties['program_table'].keys():
+            if not new_program in module.properties['program_table']:
                 raise EmulicaError(module, "No program named {0}".format(new_program))
             # setup time : the actuator resource is requested, and released after setup time
             setup = module.properties['setup'].get(module.program, new_program)
@@ -1527,12 +1526,12 @@ class ShapeAct(Actuator):
         EmulicaError -- if holder has not been set at activation time
     """
 
-    produce_keyword = 'make'
-    program_keyword = [(
+    produce_keyword: ClassVar[str] = 'make'
+    program_keyword: ClassVar[list] = [(
         'change',
         properties.Display(properties.Display.PHYSICAL_PROPERTIES_LIST,
                            _("Physical changes")))]
-    request_params = ['program']
+    request_params: ClassVar[list[str]] = ['program']
 
     def __init__(self, model, name, holder=None):
         Actuator.__init__(self, model, name, self.ShapeProcess)
@@ -1653,7 +1652,7 @@ class ShapeAct(Actuator):
                         # TODO: verify when setting changeset that it is not None !
                         changeset = (module.properties['program_table'][module.program].transform['change'] or {})
                         for (prop, value) in changeset.items():
-                            if prop in product.properties.keys():
+                            if prop in product.properties:
                                 if type(value) == str:
                                     product.properties.eval_and_set(prop, value)
                                 else:
@@ -1724,14 +1723,14 @@ class AssembleAct(Actuator):
         EmulicaError -- if holder has not been set at activation time
     """
 
-    produce_keyword = 'assy'
-    program_keyword = [(
+    produce_keyword: ClassVar[str] = 'assy'
+    program_keyword: ClassVar[list] = [(
         'source',
         properties.Display(properties.Display.REFERENCE, _("Source")))]
     # TODO: assemble in a holder associated with the product ?
     # alternatively, use an "assemble keyword" that enable assembled parts to
     # be stored in a dictionary-like fashion
-    request_params = ['program']
+    request_params: ClassVar[list[str]] = ['program']
 
     def __init__(self, model, name, assy_holder=None):
         """instanciate a new Assemble actuator module"""
@@ -1812,8 +1811,7 @@ class AssembleAct(Actuator):
             module.record_begin('setup')
             # setup delay
             delay = setup / module.performance_ratio
-            for elt in self.__hold(delay, module):
-                yield elt
+            yield from self.__hold(delay, module)
             module.program = new_program
             # release own resource, record end
             module.resource.release(resource_rq)
@@ -1858,8 +1856,7 @@ class AssembleAct(Actuator):
             time /= module.performance_ratio
             # TODO: manage physical attribute
             # hold (with interruption)
-            for elt in self.__hold(time, module):
-                yield elt
+            yield from self.__hold(time, module)
             # release resources and record end
             if len(masters) > 1: logger.warning(_("""ignoring product in holder {0} other than the first one""").format(module.properties['holder'].name))
             if len(masters) >= 1:
@@ -1874,8 +1871,7 @@ class AssembleAct(Actuator):
                                                  module.program)
             else:
                 logger.warning(_("assembling with an empty product"))
-                for ev in module.properties['holder'].put_product(assemblee):
-                    yield ev
+                yield from module.properties['holder'].put_product(assemblee)
             module.properties['holder'].lock.release(holder_rq)
             module.resource.release(resource_rq)
             module.record_end(module.program)
@@ -1913,10 +1909,10 @@ class DisassembleAct(Actuator):
     Raises:
         EmulicaError -- if holder has not been set at activation time
     """
-    produce_keyword = 'unassy'
-    program_keyword = [('destination',
+    produce_keyword: ClassVar[str] = 'unassy'
+    program_keyword: ClassVar[list] = [('destination',
                         properties.Display(properties.Display.REFERENCE, _("Destination")))]
-    request_params = ['program']
+    request_params: ClassVar[list[str]] = ['program']
 
     def __init__(self, model, name, unassy_holder=None):
         """instanciate a new Disassemble Actuator module"""
@@ -1972,8 +1968,7 @@ class DisassembleAct(Actuator):
                     module.record_begin('setup')
                     # setup delay
                     delay = setup / module.performance_ratio
-                    for elt in self.__hold(delay, module):
-                        yield elt
+                    yield from self.__hold(delay, module)
                     module.program = new_program
                     # release own resource, record end
                     module.resource.release(resource_rq)
@@ -1987,8 +1982,7 @@ class DisassembleAct(Actuator):
                         yield module.report_socket.put(report)
                     
                 if request_cmd.what == DisassembleAct.produce_keyword:
-                    for yield_elt in self.__produce(module):
-                        yield yield_elt
+                    yield from self.__produce(module)
 
         def __produce(self, module):
             # request own resource, record begining
@@ -2009,8 +2003,7 @@ class DisassembleAct(Actuator):
             # hold (with interruption)
             time = program.time()
             time /= module.performance_ratio
-            for elt in self.__hold(time, module):
-                yield elt
+            yield from self.__hold(time, module)
             # release resources and record end
             # get component
             
@@ -2032,8 +2025,7 @@ class DisassembleAct(Actuator):
             logger.debug(_("""requesting destination holder, to put dissassembled product."""))
             # yield dest_rq
             if component:
-                for ev in dest.put_product(component):
-                    yield ev
+                yield from dest.put_product(component)
             # dest.lock.release(dest_rq)
             logger.debug(_("releasing destination holder"))
             # release holer and resource
@@ -2071,7 +2063,7 @@ class Holder(Module):
 
     def __init__(self, model, name, speed=0, capacity=0):
         Module.__init__(self, model, name)
-        self.observers = list()
+        self.observers = []
         self.properties.add_with_display('capacity',
                                          properties.Display.INT,
                                          capacity,
@@ -2161,7 +2153,7 @@ class Holder(Module):
             obs.process.reactivate(delay)
 
 
-class HolderState(object):
+class HolderState:
     """A HolderState is the internal object used to
     represent the state of products in a holder.
 
@@ -2173,15 +2165,15 @@ class HolderState(object):
         # __last_time is the time when position in __products have been computed
         self.__last_time = 0
         # __phy_pos the physical position of the products in the HState
-        self.__phy_pos = list()
+        self.__phy_pos = []
         # __prod the list of products in the HState
-        self.__prod = list()
+        self.__prod = []
         # __parent: the parent holder
         self.__parent = parent
 
     def last(self):
         """Return the physical position of the last product in holder"""
-        if not len(self.__phy_pos) == 0:
+        if len(self.__phy_pos) != 0:
             return self.__phy_pos[-1]
         else:
             return 0
@@ -2189,7 +2181,7 @@ class HolderState(object):
     def positions(self):
         """Return a list of (postion, product) tuples"""
         self.update_positions()
-        res = list()
+        res = []
         assert len(self.__phy_pos) == len(self.__prod)
         for i in range(len(self.__prod)):
             res.append((self.__phy_pos[i], self.__prod[i]))
@@ -2205,7 +2197,7 @@ class HolderState(object):
         # compute the new phy_pos:
         for i in range(len(self.__phy_pos)):
             old_position = self.__phy_pos[i]
-            if not self.__parent['speed'] == 0:
+            if self.__parent['speed'] != 0:
                 progress = elapsed * self.__parent['speed']
             else:
                 progress = old_position
@@ -2222,7 +2214,7 @@ class HolderState(object):
         return delay
 
     def append(self, product):
-        if not self.__parent['capacity'] == 0:
+        if self.__parent['capacity'] != 0:
             initial_pos = self.__parent['capacity'] - 1
         else:
             initial_pos = 0
@@ -2231,12 +2223,10 @@ class HolderState(object):
         self.update_positions()
 
     def set_content(self, products):
-        pos = 0
-        for p in products:
+        for pos, p in enumerate(products):
             self.__phy_pos.append(pos)
             self.__prod.append(p)
             # self.update_positions()
-            pos += 1
 
     def pop(self):
         self.update_positions()
@@ -2265,83 +2255,95 @@ class HolderState(object):
     def __repr__(self):
         return repr(self.__last_time)+ repr(self.__phy_pos)+ repr(self.__prod)+ repr(self.__parent)
 
+class ObservationLogic(ABC):
+    def trigger(self, product_list: HolderState)->bool:
+        return False
 
+    def response(self, product_list: HolderState) -> Report:
+        pass
+
+
+class FirstProductLogic(ObservationLogic):
+    """
+    This observation logic is triggered when a new first product is ready
+    in the observed Holder.
+    The separation between observer and logic enable to customize the
+    behaviour of an Observer.
+
+    Attributes:
+        obs_type -- True if products type should be included in reports
+        identify -- True if products ID should be included in reports
+        obs_absence -- True if this observer should send report when the
+            product leaves the observed zone (i.e. falling edge). In this
+            case the events will have a parameter "present" with a boolean
+            value.
+    """
+    def __init__(self, observer):
+        self.__prod = None
+        self.observer = observer
+
+    def trigger(self, product_list: HolderState) -> bool:
+        """check if a new Report should be sent.
+        If the product that is at the first position has already been
+        reported, return False.
+        """
+        product_list.update_positions()
+        if product_list.is_first_ready():
+            if self.__prod is None or (self.__prod != None and product_list.get_first() != self.__prod):
+                self.__prod = product_list.get_first()
+                logger.info(_("""product {pid} is ready at {time}""").format(pid=self.__prod.pid, time=self.observer.current_time()))
+                return True
+            else:
+                return False
+        else:
+            logger.info(_("""no products ready at {time} ({internal_state})""").format(time=self.observer.current_time(), internal_state=product_list))
+            self.__prod = None
+            return False
+
+    def is_gone(self, product_list: HolderState):
+        """Check if the product that triggered the observer is gone (and 
+        thus that we need to report a product absence)"""
+        return self.__prod is None or (len(product_list) and self.__prod != product_list.get_first())
+
+    def response(self, product_list: HolderState) -> Report:
+        """Return a list of reports to send"""
+        assert self.__prod
+        report = Report(self.observer.fullname(),
+                        self.observer.properties['event_name'],
+                        location=self.observer.properties['holder'].fullname(),
+                        date=self.observer.get_sim().now)
+        if self.observer.properties['observe_type']:
+            report.how['productType'] = self.__prod.product_type
+        if self.observer['identify']:
+            report.how['productID'] = self.__prod.pid
+        if self.observer['observe_absence']:
+            report.how['present'] = True
+        return report
+
+        
 class PushObserver(Module):
     """
     An observer gives information about products.
 
     Attributes:
-      event_name -- the name of the event which is raised
       logic -- the Observation logic to use (an Object with trigger and
       response methods)
+
+    Properties:
+      event_name -- the name of the event which is raised
     """
-
-    class FirstProductLogic:
-        """
-        This observation logic is triggered when a new first product is ready
-        in the observed Holder.
-        The separation between observer and logic enable to customize the
-        behaviour of an Observer.
-
-        Attributes:
-            obs_type -- True if products type should be included in reports
-            identify -- True if products ID should be included in reports
-            obs_absence -- True if this observer should send report when the
-                product leaves the observed zone (i.e. falling edge). In this
-                case the events will have a parameter "present" with a boolean
-                value.
-        """
-        def __init__(self, observer):
-            self.__prod = None
-            self.observer = observer
-
-        def trigger(self, product_list):
-            """check if a new Report should be sent.
-            If the product that is at the first position has already been
-            reported, return False.
-            """
-            product_list.update_positions()
-            if product_list.is_first_ready():
-                if self.__prod is None or (self.__prod != None and product_list.get_first() != self.__prod):
-                    self.__prod = product_list.get_first()
-                    logger.info(_("""product {pid} is ready at {time}""").format(pid=self.__prod.pid, time=self.observer.current_time()))
-                    return True
-                else:
-                    return False
-            else:
-                logger.info(_("""no products ready at {time} ({internal_state})""").format(time=self.observer.current_time(), internal_state=product_list))
-                self.__prod = None
-                return False
-
-        def is_gone(self, product_list):
-            """Check if the product that triggered the observer is gone (and 
-            thus that we need to report a product absence)"""
-            return self.__prod is None or (len(product_list) and self.__prod != product_list.get_first())
-
-        def response(self, product_list):
-            """Return a list of reports to send"""
-            assert self.__prod
-            report = Report(self.observer.fullname(),
-                            self.observer.properties['event_name'],
-                            location=self.observer.properties['holder'].fullname(),
-                            date=self.observer.get_sim().now)
-            if self.observer.properties['observe_type']:
-                report.how['productType'] = self.__prod.product_type
-            if self.observer['identify']:
-                report.how['productID'] = self.__prod.pid
-            if self.observer['observe_absence']:
-                report.how['present'] = True
-            return report
+    logic: ObservationLogic
 
     def __init__(
             self,
             model,
             name,
-            event_name=None,
-            observe_type=True,
-            identify=False,
-            holder=None,
-            observe_absence=False):
+            event_name: str | None = None,
+            observe_type: bool = True,
+            identify: bool = False,
+            holder: Holder | None = None,
+            observe_absence: bool = False,
+            logic: ObservationLogic | None = None):
         """Create a new instance of an Observer
 
         Observers take a list of products as inputs (from a product Holder).
@@ -2390,7 +2392,10 @@ class PushObserver(Module):
                                          properties.Display.BOOL_VALUE,
                                          observe_absence,
                                          _("Observe Absence"))
-        self.logic = PushObserver.FirstProductLogic(self)
+        if logic:
+            self.logic = logic
+        else:
+            self.logic = FirstProductLogic(self)
         self.product_list = HolderState(self)
         self.model.register_emulation_module(self)
 
@@ -2488,13 +2493,13 @@ class MeasurementObserver(Actuator):
     attribute.
 
     """
-    produce_keyword = 'measure'
-    program_keyword = [
+    produce_keyword: ClassVar[str] = 'measure'
+    program_keyword: ClassVar[list] = [
         ('property',
          properties.Display(
             properties.Display.PHYSICAL_PROPERTIES_LIST,
             _("Properties")))]
-    request_params = ['program']
+    request_params: ClassVar[list[str]] = ['program']
 
     def __init__(self, model, name, event_name=None, holder=None):
         """Create e new intance of a PullObserver"""
@@ -2528,7 +2533,7 @@ class MeasurementObserver(Actuator):
         def __init__(self, sim):
             self.env = sim
 
-        def run(self, module: 'MeasurementObserver'):
+        def run(self, module: MeasurementObserver):
             """Process Execution Method"""
             if not module.report_socket or not module.request_socket:
                 raise EmulicaError(module, _("""This module has not be properly initialized"""))
@@ -2629,8 +2634,8 @@ class PullObserver(Module):
                        self.observer['event_name'],
                        location=self.observer['holder'].fullname(),
                        date=self.observer.current_time())
-            id_by_position = dict()
-            type_by_position = dict()
+            id_by_position = {}
+            type_by_position = {}
             for position, product in product_list.positions():
                 id_by_position[position] = product.pid
                 type_by_position[position] = product.product_type
