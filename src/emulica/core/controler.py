@@ -290,6 +290,7 @@ class EmulationProtocol(LineReceiver):
 
     def connectionMade(self):
         """Serve a client, that has just opened a connection."""
+        assert self.transport
         if len(self.factory.clients) < EmulationProtocol.MAX_CLIENT:
             logger.info(
                 _("connection opened by {0}").format(self.transport.getPeer().host)
@@ -300,7 +301,7 @@ class EmulationProtocol(LineReceiver):
             self.sendLine(_("Another client is already connected: disconnecting..."))
             self.transport.loseConnection()
 
-    def connectionLost(self, reason):
+    def connectionLost(self, reason = ""):
         """a connection just closed: remove protocol from clients table"""
         if self in self.factory.clients:
             del self.factory.clients[self]
@@ -327,7 +328,6 @@ class EmulationProtocol(LineReceiver):
     def notify_time(self, model):
         """Notify of time advance"""
         # print(model.current_time())
-        pass
 
     def send_report(self, report):
         """Send a report to the client"""
