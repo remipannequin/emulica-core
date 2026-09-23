@@ -1,5 +1,3 @@
-#!/usr/bin/python
-# -*- Mode: Python; coding: utf-8; indent-tabs-mode: nil; tab-width: 4 -*-
 ### BEGIN LICENSE
 # Copyright (C) 2013 Rémi Pannequin, Centre de Recherche en Automatique de Nancy remi.pannequin@univ-lorraine.fr
 # This program is free software: you can redistribute it and/or modify it 
@@ -20,13 +18,14 @@ This simple model based on sim1 tests the insert_request() method of emulation.M
 """
 
 import logging
+
+import pytest
+
 from emulica.core import set_up_logging
+
 set_up_logging(logging.ERROR)
 
-import unittest
 
-import util
-util.set_path()
 
 import emulica.core.emulation as emu
 
@@ -45,37 +44,25 @@ class ControlCreate:
         model.insert_request(rq)
         yield model.get_sim().timeout(15)
         model.insert_request(rq)
-        
-def get_model():
+
+@pytest.fixture    
+def model():
     model = emu.Model()
     h = emu.Holder(model, "holder1")
-    c = emu.CreateAct(model, "create1", h)
+    emu.CreateAct(model, "create1", h)
     model.register_control(ControlCreate)
     return model
     
     
-class TestSim11(unittest.TestCase):
-    def setUp(self):
-        print(self.id())
 
-    def test_ModelCreate(self):
-        get_model()
-
-    def test_Start(self):
-        model = get_model()
-        model.emulate(until = EMULATE_UNTIL)
-
-    def test_RunResults(self):
-        model = get_model()
-        model.emulate(until = EMULATE_UNTIL)
-        result = [(pid, 
-               p.shape_history, 
-               p.space_history, 
-               p.create_time, 
-               p.dispose_time) for (pid, p) in model.products.items()]
-        self.assertEqual(result, EXP_RESULT)
+def test_RunResults(model):
+    model.emulate(until = EMULATE_UNTIL)
+    result = [(pid, 
+            p.shape_history, 
+            p.space_history, 
+            p.create_time, 
+            p.dispose_time) for (pid, p) in model.products.items()]
+    assert result ==  EXP_RESULT
 
 
-if __name__ == '__main__':    
-    unittest.main()
 

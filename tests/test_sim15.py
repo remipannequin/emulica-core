@@ -1,5 +1,3 @@
-#!/usr/bin/python
-# -*- Mode: Python; coding: utf-8; indent-tabs-mode: nil; tab-width: 4 -*-
 ### BEGIN LICENSE
 # Copyright (C) 2013 Rémi Pannequin, Centre de Recherche en Automatique de Nancy remi.pannequin@univ-lorraine.fr
 # This program is free software: you can redistribute it and/or modify it 
@@ -16,13 +14,12 @@
 ### END LICENSE
 
 import logging
+
 from emulica.core import set_up_logging
+
 set_up_logging(logging.ERROR)
 
-import unittest
 
-import util
-util.set_path()
 
 from emulica.core.emulation import *
 from emulica.core.properties import SetupMatrix
@@ -165,14 +162,12 @@ def register_control(model):
     model.register_control(ControlDispose)
     return model
 
-class TestSim15(unittest.TestCase):
+class TestSim15:
     """
     In this very simple example, we create the mot simple model possible:
     a create actuator put some product in a holder. These product trigger 
     a dispose actuator thanks to a product observer on the holder.
     """
-    def setUp(self):
-        print(self.id())
         
     def test_ModelCreate(self):
         get_model()
@@ -188,11 +183,12 @@ class TestSim15(unittest.TestCase):
                        p.space_history, 
                        p.create_time, 
                        p.dispose_time) for (pid, p) in model.products.items()]
-        result_resource = [model.get_module("cell.transporter").trace, model.get_module("cell.machine").trace]
-        self.assertEqual(result_product, EXP_RESULT_PRODUCT)
-        self.assertEqual(result_resource, EXP_RESULT_RESOURCE)
+        tr = model.get_module("cell.transporter")
+        ma = model.get_module("cell.machine")
+        assert tr
+        assert ma
+        result_resource = [tr.trace, ma.trace]
+        assert result_product ==  EXP_RESULT_PRODUCT
+        assert result_resource ==  EXP_RESULT_RESOURCE
 
-
-if __name__ == '__main__':    
-    unittest.main()
 

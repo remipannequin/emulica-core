@@ -1,6 +1,3 @@
-#!/usr/bin/python
-# -*- Mode: Python; coding: utf-8; indent-tabs-mode: nil; tab-width: 4 -*-
-
 ### BEGIN LICENSE
 # Copyright (C) 2023 Rémi Pannequin, Centre de Recherche en Automatique de Nancy remi.pannequin@univ-lorraine.fr
 # This program is free software: you can redistribute it and/or modify it 
@@ -23,17 +20,18 @@ Test resource in programs
 
 
 
-import unittest
 
-import util
-util.set_path()
 
 import logging
+
 from emulica.core import set_up_logging
+
 set_up_logging(logging.WARNING)
 
-from emulica.core import emulation
 import logging
+
+from emulica.core import emulation
+
 logger = logging.getLogger('test_sim21')
 
 
@@ -166,9 +164,7 @@ def get_model():
     return model
 
 
-class TestSim21(unittest.TestCase):
-    def setUp(self):
-        print(self.id())
+class TestSim21:
         
     def test_ModelCreate(self):
         get_model()
@@ -187,8 +183,8 @@ class TestSim21(unittest.TestCase):
                        p.create_time, 
                        p.dispose_time) for (pid, p) in model.products.items()]
         result_resource = [model.get_module("trans").trace, model.get_module("machine").trace]
-        self.assertEqual(result_product, EXP_RESULT_PRODUCT)
-        self.assertEqual(result_resource, EXP_RESULT_RESOURCE)
+        assert result_product ==  EXP_RESULT_PRODUCT
+        assert result_resource ==  EXP_RESULT_RESOURCE
 
         
 

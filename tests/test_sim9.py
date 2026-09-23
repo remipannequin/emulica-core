@@ -1,5 +1,4 @@
 #!/usr/bin/python
-# -*- Mode: Python; coding: utf-8; indent-tabs-mode: nil; tab-width: 4 -*-
 ### BEGIN LICENSE
 # Copyright (C) 2013 Rémi Pannequin, Centre de Recherche en Automatique de Nancy remi.pannequin@univ-lorraine.fr
 # This program is free software: you can redistribute it and/or modify it 
@@ -16,30 +15,28 @@
 ### END LICENSE
 
 
-import unittest
-
 import logging
-from emulica.core import set_up_logging
-set_up_logging(logging.ERROR)
 
-import util
-util.set_path()
+from emulica.core import set_up_logging
+
+set_up_logging(logging.ERROR)
 
 """
 Real time / Hybrid time tests. Model based on sim1.
 """
 
 
-import time
+import logging
 import threading
+import time
+
 import emulica.core.emulation as emu
 from emulica.core import controler
-import logging
-import test_sim1 as sim1
 
-class TestSim9(unittest.TestCase):
-    def setUp(self):
-        print(self.id())
+from . import test_sim1 as sim1
+
+
+class TestSim9:
 
     def todotest_Start(self):
         model = sim1.get_model()
@@ -70,10 +67,7 @@ class TestSim9(unittest.TestCase):
                    p.space_history, 
                    p.create_time, 
                    p.dispose_time) for (pid, p) in model.products.items()]
-        self.assertEqual(result, EXP_RESULT)
+        assert result == EXP_RESULT
 
-
-if __name__ == '__main__':    
-    unittest.main()
 
 

@@ -13,28 +13,36 @@ with presence observation.
 
 """
 
-import unittest
-
-import util
-util.set_path()
-
 import logging
+
+import pytest
+
 from emulica.core import set_up_logging
+
 set_up_logging(logging.WARNING)
 
-from emulica.core.emulation import Model, Holder, PushObserver, CreateAct, Request
-
 import logging
+
+from emulica.core.emulation import (
+    CreateAct,
+    Holder,
+    Model,
+    PushObserver,
+    Report,
+    Request,
+)
+
 logger = logging.getLogger('bug1')
 
 EMULATE_UNTIL = 100
 EXP_RESULT_LEN = 1
-EXP_RESULT = [] #TODO
+EXP_RESULT = [Report(source="C1_obs", event="ev_C1", date=15, params={"productType": "S", "productID": 1, "present": True}, location="C1")]
 
 result = []
 
 class ObserveProduct:
     def run(self, model):
+        """Get the reports from the observer and put it in the result variable"""
         mod = model.modules['C1_obs']
         report = mod.create_report_socket(multiple_observation=True)
         while True:
@@ -44,6 +52,7 @@ class ObserveProduct:
 
 class ControlCreate:
     def run(self, model, prod_ids):
+        """This create product with the given prod_ids, with 15s interval."""
         createModule = model.modules["create"]
         report = createModule.create_report_socket(multiple_observation=True)
 
@@ -56,8 +65,8 @@ class ControlCreate:
             yield report.get()
             yield model.get_sim().timeout(15)
 
-
-def get_model():
+@pytest.fixture
+def model():
     model = Model()
 
     c1 = Holder(model, 'C1')
@@ -67,31 +76,16 @@ def get_model():
     obs['identify'] = True
     obs['observe_absence'] = True
 
-    create = CreateAct(model, 'create', c1)
+    CreateAct(model, 'create', c1)
     model.register_control(ControlCreate, pem_args=(model, [1, 2]))
     model.register_control(ObserveProduct)
     return model
 
 
-class TestBug1(unittest.TestCase):
-    def setUp(self):
-        print(self.id())
-        
-    def test_ModelCreate(self):
-        get_model()
-
-    def test_Start(self):
-        model = get_model()
-        model.emulate(until = EMULATE_UNTIL)
-
-    def test_RunResults(self):
-        model = get_model()
-        model.emulate(until = EMULATE_UNTIL)
-        self.assertEqual(len(result), EXP_RESULT_LEN)
-        # self.assertEqual(result, EXP_RESULT)
-
-
-if __name__ == '__main__':    
-    unittest.main()
+def test_RunResults(model):
+    assert result == []
+    model.emulate(until = EMULATE_UNTIL)
+    assert len(result) == EXP_RESULT_LEN
+    assert result ==  EXP_RESULT
 
 

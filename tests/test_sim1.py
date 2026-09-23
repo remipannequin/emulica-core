@@ -16,131 +16,42 @@
 ### END LICENSE
 
 
-import util
-util.set_path()
-
-import unittest
-
 import logging
+
 from emulica.core import set_up_logging
+
 set_up_logging(logging.ERROR)
 
 
+"""
+In this very simple example, we create the mot simple model possible:
+a create actuator put some product in a holder. These product trigger 
+a dispose actuator thanks to a product observer on the holder.
+"""
 
-import emulica.core.emulation as emu
 
-EXP_RESULT = [(1, [], [(0, 'holder1')], 0, 4),
-              (2, [], [(10, 'holder1')], 10, 14), 
-              (3, [], [(20, 'holder1')], 20, 24), 
-              (4, [], [(30, 'holder1')], 30, 34), 
-              (5, [], [(40, 'holder1')], 40, 44), 
-              (6, [], [(50, 'holder1')], 50, 54), 
-              (7, [], [(60, 'holder1')], 60, 64), 
-              (8, [], [(70, 'holder1')], 70, 74), 
-              (9, [], [(80, 'holder1')], 80, 84), 
-              (10, [], [(90, 'holder1')], 90, 94)]
-
-EMULATE_UNTIL = 100;
-
-#Control processes
-class ControlCreate:
-    def run(self, model):
-        n = 0
-        createModule = model.modules["create1"]
-        report = createModule.create_report_socket()
-        while n < 10:
-            m = emu.Request("create1", "create")
-            yield createModule.request_socket.put(m)
-            #print "send request to create actuator"
-            rp = yield report.get()
-            #print(rp)
-            #print "got report from create actuator"
-            yield model.get_sim().timeout(10)
-
-class ControlDispose:
-    def run(self, model):
-        disposeModule = model.modules["dispose1"]
-        observerModule = model.modules["observer1"]
-        report = observerModule.create_report_socket()
-        act_report = disposeModule.create_report_socket()
-        while True:
-            rp = yield report.get()
-            #print("got report from observer1", rp)
-            #print("sending request to dispose")
-            r = emu.Request(actor="dispose1",action="dispose",date=model.current_time()+4)
-            #print(r)
-            yield disposeModule.request_socket.put(r)
-            r2 = yield act_report.get()
-            #print("got report from dispose act", r2)
-            
-        
-
-def get_model():
-    model = emu.Model()
-    h = emu.Holder(model, "holder1")
-    obs1 = emu.PushObserver(model, "observer1", "ev1", observe_type = False, holder = h)
-    c = emu.CreateAct(model, "create1", h)
-    d = emu.DisposeAct(model, "dispose1", h)
-    model.register_control(ControlCreate)
-    model.register_control(ControlDispose)
-    return model
-
-def register_control(model):
-    model.register_control(ControlCreate)
-    model.register_control(ControlDispose)
-    return model
-
-class TestSim1(unittest.TestCase):
-    """
-    In this very simple example, we create the mot simple model possible:
-    a create actuator put some product in a holder. These product trigger 
-    a dispose actuator thanks to a product observer on the holder.
-    """
-
-    """
-    def test_ModelCreate(self):
-        get_model()
+def test_RunResults(sim1):
+    model = sim1.model
     
-    
-    def test_ModelControl(self):
-        #register control processes
-        model = emu.Model()
-        model.register_control(ControlCreate)
-        model.register_control(ControlDispose)
-    """
-    
-    def setUp(self):
-        print(self.id())
-    
-    def test_Start(self):
-        model = get_model()
-        model.emulate(until = EMULATE_UNTIL)
+    model.emulate(until = sim1.emulate_until)
+    result = [(pid, 
+                p.shape_history, 
+                p.space_history, 
+                p.create_time, 
+                p.dispose_time) for (pid, p) in model.products.items()]
+    assert result == sim1.exp_result_product
 
 
-    def test_RunResults(self):
-        model = get_model()
-        
-        model.emulate(until = EMULATE_UNTIL)
-        result = [(pid, 
-                   p.shape_history, 
-                   p.space_history, 
-                   p.create_time, 
-                   p.dispose_time) for (pid, p) in model.products.items()]
-        self.assertEqual(result, EXP_RESULT)
+def test_MultipleRun(sim1):
+    model = sim1.model
+    model.emulate(until = sim1.emulate_until)
+    model.emulate(until = sim1.emulate_until)
+    result = [(pid, 
+                p.shape_history, 
+                p.space_history, 
+                p.create_time, 
+                p.dispose_time) for (pid, p) in model.products.items()]
+    assert result == sim1.exp_result_product
 
-    """
-    def test_MultipleRun(self):
-        model = get_model()
-        model.emulate(until = EMULATE_UNTIL)
-        model.emulate(until = EMULATE_UNTIL)
-        result = [(pid, 
-                   p.shape_history, 
-                   p.space_history, 
-                   p.create_time, 
-                   p.dispose_time) for (pid, p) in model.products.items()]
-        self.assertEqual(result, EXP_RESULT)
-    """
 
-if __name__ == '__main__':    
-    unittest.main()
 

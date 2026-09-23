@@ -19,14 +19,13 @@
 Create -> holder -> space -> holder
 """
 
-import unittest
+
 
 import logging
-from emulica.core import set_up_logging
-set_up_logging(logging.ERROR)
 
-import util
-util.set_path()
+from emulica.core import set_up_logging
+
+set_up_logging(logging.ERROR)
 
 from emulica.core.emulation import *
 from emulica.core.properties import SetupMatrix
@@ -158,10 +157,7 @@ def register_control(model):
     model.register_control(ControlMachine)
     return model
 
-class TestSim4(unittest.TestCase):
-    
-    def setUp(self):
-        print(self.id())
+class TestSim4:
     
     def test_ModelCreate(self):
         get_model()
@@ -178,10 +174,7 @@ class TestSim4(unittest.TestCase):
                        p.create_time, 
                        p.dispose_time) for (pid, p) in model.products.items()]
         result_resource = [model.modules["transporter"].trace, model.modules["machine"].trace]
-        self.assertEqual(result_product, EXP_RESULT_PRODUCT)
-        self.assertEqual(result_resource, EXP_RESULT_RESOURCE)
+        assert result_product ==  EXP_RESULT_PRODUCT
+        assert result_resource ==  EXP_RESULT_RESOURCE
 
-
-if __name__ == '__main__':    
-    unittest.main()
 

@@ -1,5 +1,3 @@
-#!/usr/bin/python
-# -*- Mode: Python; coding: utf-8; indent-tabs-mode: nil; tab-width: 4 -*-
 ### BEGIN LICENSE
 # Copyright (C) 2013 Rémi Pannequin, Centre de Recherche en Automatique de Nancy remi.pannequin@univ-lorraine.fr
 # This program is free software: you can redistribute it and/or modify it 
@@ -18,28 +16,24 @@
 This simple model based on sim1 tests the insert_request(): test of out-of-simulation request insertion
 """
 
-import util
-util.set_path()
-
 import logging
+
 from emulica.core import set_up_logging
+
 set_up_logging(logging.ERROR)
 
-import unittest
-
-
-
-import time
 import threading
-from emulica.core.emulation import *
+import time
+
 from emulica.core import controler
+from emulica.core.emulation import *
 
 EXP_RESULT = [(1, [], [(5, 'holder1')], 5, 30.1),
               (2, [], [(15, 'holder1')], 15, 30.1),
               (3, [], [(30, 'holder1')], 30, 30.1)]
 
 
-EMULATE_UNTIL = 30.1;
+EMULATE_UNTIL = 30.1
 
 
 def get_model():
@@ -49,9 +43,7 @@ def get_model():
     o = PushObserver(model, "obs", "ev1", observe_type = False, holder = h)
     return model
 
-class TestSim12(unittest.TestCase):
-    def setUp(self):
-        print(self.id())
+class TestSim12:
 
     def test_ModelCreate(self):
         get_model()
@@ -86,7 +78,7 @@ class TestSim12(unittest.TestCase):
         timer.add_callback(self.finish_cb, controler.EVENT_FINISH)
         timer.add_callback(self.step, controler.EVENT_TIME)
         timer.start()
-        self.assertTrue(timer.is_alive())
+        assert timer.is_alive()
         time.sleep(1)
         #attente de 5s et ajout d'une requête de la simulation
         timer.dispatch(Request("create1", "create", date = 5))
@@ -98,12 +90,10 @@ class TestSim12(unittest.TestCase):
         timer.dispatch(Request("create1", "create", date = 30))
         #attente de fin de simulation (au plus 10s)...
         timer.join(60)
-        self.assertTrue(self.begin)
-        self.assertTrue(self.finish)
-        self.assertEqual([2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30], self.t)
+        assert self.begin
+        assert self.finish
+        assert [2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30] == self.t
         result = [(pid, p.shape_history, p.space_history, p.create_time, p.dispose_time) for (pid, p) in model.products.items()]
-        self.assertEqual(result, EXP_RESULT)
+        assert result ==  EXP_RESULT
 
-if __name__ == '__main__':
-    unittest.main()
 

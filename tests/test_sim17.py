@@ -1,5 +1,3 @@
-#!/usr/bin/python
-# -*- Mode: Python; coding: utf-8; indent-tabs-mode: nil; tab-width: 4 -*-
 ### BEGIN LICENSE
 # Copyright (C) 2013 Rémi Pannequin, Centre de Recherche en Automatique de Nancy remi.pannequin@univ-lorraine.fr
 # This program is free software: you can redistribute it and/or modify it 
@@ -17,17 +15,16 @@
 
 """Submodel: model properties: linking model properties and module parameters."""
 
-import unittest
+
 
 import logging
+
 from emulica.core import set_up_logging
+
 set_up_logging(logging.ERROR)
 
-import util
-util.set_path()
-
 from emulica.core.emulation import *
-from emulica.core.properties import SetupMatrix, ProgramTable
+from emulica.core.properties import SetupMatrix
 
 EXP_RESULT_PRODUCT = [(1, [(3, 9, 'cell.machine', 'p1')], [(0, 'cell.source'),
                                                            (0, 'cell.transporter'),
@@ -179,9 +176,7 @@ def initialize_control(model):
 
 
 
-class TestSim17(unittest.TestCase):
-    def setUp(self):
-        print(self.id())
+class TestSim17:
 
     def test_ModelCreate(self):
         get_model()
@@ -199,10 +194,6 @@ class TestSim17(unittest.TestCase):
                        p.create_time, 
                        p.dispose_time) for (pid, p) in model.products.items()]
         result_resource = [model.get_module("cell.transporter").trace, model.get_module("cell.machine").trace]
-        self.assertEqual(result_product, EXP_RESULT_PRODUCT)
-        self.assertEqual(result_resource, EXP_RESULT_RESOURCE)
-
-
-if __name__ == '__main__':    
-    unittest.main()
+        assert result_product ==  EXP_RESULT_PRODUCT
+        assert result_resource ==  EXP_RESULT_RESOURCE
 

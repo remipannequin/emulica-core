@@ -19,17 +19,15 @@
 """In this model, the create actuator is controled so that the level of product in the queue stay constant"""
 
 
-import unittest
+
 
 import logging
+
 from emulica.core import set_up_logging
+
 set_up_logging(logging.ERROR)
 
-import util
-util.set_path()
-
 from emulica.core.emulation import *
-
 
 EXP_RESULT_PRODUCT = [(1, [], [(0, 'holder1')], 0, 1), 
               (2, [], [(0, 'holder1')], 0, 2), 
@@ -165,10 +163,7 @@ def get_model():
     return model
     
     
-class TestSim5(unittest.TestCase):
-    
-    def setUp(self):
-        print(self.id())
+class TestSim5:
     
     def test_ModelCreate(self):
         get_model()
@@ -184,9 +179,5 @@ class TestSim5(unittest.TestCase):
                        p.space_history, 
                        p.create_time, 
                        p.dispose_time) for (pid, p) in model.products.items()]
-        self.assertEqual(result_product, EXP_RESULT_PRODUCT)
+        assert result_product ==  EXP_RESULT_PRODUCT
 
-
-
-if __name__ == '__main__':    
-    unittest.main()

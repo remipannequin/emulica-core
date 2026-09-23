@@ -17,18 +17,11 @@
 
 
 import logging
-import unittest
 
-import logging
 from emulica.core import set_up_logging
+
 set_up_logging(logging.ERROR)
 
-import util
-util.set_path()
-
-import logging
-from emulica.core import set_up_logging
-set_up_logging(logging.ERROR)
 
 #logger = logging.getLogger('emulica.emulation')
 #logger.setLevel(logging.DEBUG)
@@ -141,10 +134,7 @@ def register_control(model):
     return model
 
 
-class TestSim8(unittest.TestCase):
-    
-    def setUp(self):
-        print(self.id())
+class TestSim8:
     
     def test_ModelCreate(self):
         get_model()
@@ -157,10 +147,7 @@ class TestSim8(unittest.TestCase):
                p.space_history, 
                p.create_time, 
                p.dispose_time) for (pid, p) in model.products.items()]
-        self.assertEqual(result, EXP_RESULT)
-        self.assertEqual(pos_list, EXP_RESULT_POSITION)
+        assert result ==  EXP_RESULT
+        assert pos_list ==  EXP_RESULT_POSITION
 
-
-if __name__ == '__main__':    
-    unittest.main()
 

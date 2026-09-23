@@ -1,5 +1,4 @@
 #!/usr/bin/python
-# -*- Mode: Python; coding: utf-8; indent-tabs-mode: nil; tab-width: 4 -*-
 ### BEGIN LICENSE
 # Copyright (C) 2013 Rémi Pannequin, Centre de Recherche en Automatique de Nancy remi.pannequin@univ-lorraine.fr
 # This program is free software: you can redistribute it and/or modify it 
@@ -17,70 +16,64 @@
 
 import logging
 
-import logging
 from emulica.core import set_up_logging
+
 set_up_logging(logging.ERROR)
 
-import unittest
-
-import util
-util.set_path()
+import pytest
 
 from emulica.core import emulation as emu
 
-class TestHolderState(unittest.TestCase):
-    
-    def setUp(self):
-        print(self.id())
-        import test_sim14 as sim
-        self.model = sim.get_model()
-        self.h = emu.Holder(emu.Model(), "h", speed = 0)
+
+@pytest.fixture
+def holder():
+    #from . import test_sim14 as sim
+    #model = sim.get_model()
+    yield emu.Holder(emu.Model(), "h", speed = 0)
+
+
+class TestHolderState:
         
-    def test_Creation(self):
-        instance = emu.HolderState(self.h)
+    def test_Creation(self, holder):
+        instance = emu.HolderState(holder)
         r =  0, len(instance)
-        self.assertFalse(instance.is_first_ready())
-        self.assertEqual(len(instance.product_list()), 0)
+        assert not instance.is_first_ready()
+        assert len(instance.product_list()) == 0
         
 
-    def test_Append(self):
-        instance = emu.HolderState(self.h)
+    def test_Append(self, holder):
+        instance = emu.HolderState(holder)
         instance.append(1)
         r = len(instance), 1
-        self.assertTrue(instance.is_first_ready())
-        self.assertEqual(instance.product_list(), [1])
-        instance = emu.HolderState(self.h)
+        assert instance.is_first_ready()
+        assert instance.product_list() == [1]
+        instance = emu.HolderState(holder)
         for i in range(10):
             instance.append(i)
-        self.assertEqual(len(instance), 10)
-        self.assertTrue(instance.is_first_ready())
-        self.assertEqual(instance.product_list(), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9])
+        assert len(instance) == 10
+        assert instance.is_first_ready()
+        assert instance.product_list() == [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
         
-    def test_Pop(self):
-        instance = emu.HolderState(self.h)
+    def test_Pop(self, holder):
+        instance = emu.HolderState(holder)
         for i in range(10):
             instance.append(i)
-        self.assertEqual(instance.product_list(), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9])
+        assert instance.product_list() == [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
         instance.pop()
-        self.assertEqual(instance.product_list(), [1, 2, 3, 4, 5, 6, 7, 8, 9])
+        assert instance.product_list() == [1, 2, 3, 4, 5, 6, 7, 8, 9]
         instance.append(10)
         for i in range(5):
             instance.pop()
-        self.assertEqual(instance.product_list(), [6, 7, 8 , 9, 10])
+        assert instance.product_list() == [6, 7, 8 , 9, 10]
 
 
-    def test_UpdatePos(self):
+    def test_UpdatePos(self, holder):
         #test update_pos
-        instance = emu.HolderState(self.h)
+        instance = emu.HolderState(holder)
         for i in range(10):
             instance.append(i)
         instance.update_positions()
-        self.assertEqual(len(instance), 10)
-        self.assertTrue(instance.is_first_ready())
-        self.assertEqual(instance.product_list(), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9])
-
-
-if __name__ == '__main__':    
-    unittest.main()
-
+        assert len(instance) == 10
+        assert instance.is_first_ready()
+        assert instance.product_list() == [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
 

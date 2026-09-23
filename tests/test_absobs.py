@@ -1,5 +1,3 @@
-#!/usr/bin/python
-# -*- Mode: Python; coding: utf-8; indent-tabs-mode: nil; tab-width: 4 -*-
 ### BEGIN LICENSE
 # Copyright (C) 2013 Rémi Pannequin, Centre de Recherche en Automatique de Nancy remi.pannequin@univ-lorraine.fr
 # This program is free software: you can redistribute it and/or modify it 
@@ -15,14 +13,11 @@
 # with this program.  If not, see <http://www.gnu.org/licenses/>.
 ### END LICENSE
 
-import unittest
+
 import logging
 
-import util
-util.set_path()
-
-from emulica.core import set_up_logging
 import emulica.core.emulation as emu
+from emulica.core import set_up_logging
 
 set_up_logging(logging.ERROR)
 
@@ -89,7 +84,7 @@ def register_control(model):
     model.register_control(ControlDispose)
     return model
 
-class TestSimAbsObs(unittest.TestCase):
+class TestSimAbsObs:
     """
     In this very simple example, we create the mot simple model possible:
     a create actuator put some product in a holder. These product trigger 
@@ -108,9 +103,6 @@ class TestSimAbsObs(unittest.TestCase):
         model.register_control(ControlDispose)
     """
     
-    def setUp(self):
-        print(self.id())
-    
     def test_Start(self):
         model = get_model()
         model.emulate(until = EMULATE_UNTIL)
@@ -125,7 +117,7 @@ class TestSimAbsObs(unittest.TestCase):
                    p.space_history, 
                    p.create_time, 
                    p.dispose_time) for (pid, p) in model.products.items()]
-        self.assertEqual(result, EXP_RESULT)
+        assert result == EXP_RESULT
 
     """
     def test_MultipleRun(self):
@@ -137,9 +129,5 @@ class TestSimAbsObs(unittest.TestCase):
                    p.space_history, 
                    p.create_time, 
                    p.dispose_time) for (pid, p) in model.products.items()]
-        self.assertEqual(result, EXP_RESULT)
+        assert result ==  EXP_RESULT
     """
-
-if __name__ == '__main__':    
-    unittest.main()
-

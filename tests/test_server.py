@@ -16,38 +16,29 @@
 ### END LICENSE
 
 
-import unittest
-
-import util
-util.set_path()
-
 import logging
+
 from emulica.core import set_up_logging
+
 set_up_logging(logging.ERROR)
 
 from emulica.core import controler
-import test_sim12
 
-class TestServer(unittest.TestCase):
+
+class TestServer:
     
-    def setUp(self):
-        self.model = test_sim12.get_model()
-        print(self.id())
-    
-    def todotest_Create(self):
-        serv = controler.EmulationServer(self.model, 51000)
+    def todotest_Create(self, sim12_model):
+        serv = controler.EmulationServer(sim12_model, 51000)
         
-    def todotest_Start(self):
-        serv = controler.EmulationServer(self.model, 51001)
+    def todotest_Start(self, sim12_model, sim12_EXP_RESULT):
+        serv = controler.EmulationServer(sim12_model, 51001)
         serv.start()
         #temporisation ?
         result = [(pid, 
                    p.shape_history, 
                    p.space_history, 
                    p.create_time, 
-                   p.dispose_time) for (pid, p) in self.model.products.items()]
-        self.assertEqual(result, EXP_RESULT)
-        
-if __name__ == '__main__':    
-    unittest.main()
+                   p.dispose_time) for (pid, p) in sim12_model.products.items()]
+        assert result ==  sim12_EXP_RESULT
+
         

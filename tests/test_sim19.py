@@ -1,5 +1,3 @@
-#!/usr/bin/python
-# -*- Mode: Python; coding: utf-8; indent-tabs-mode: nil; tab-width: 4 -*-
 ### BEGIN LICENSE
 # Copyright (C) 2023 Rémi Pannequin, Centre de Recherche en Automatique de Nancy remi.pannequin@univ-lorraine.fr
 # This program is free software: you can redistribute it and/or modify it 
@@ -19,13 +17,12 @@
 """
 
 import logging
+
 from emulica.core import set_up_logging
+
 set_up_logging(logging.ERROR)
 
-import unittest
 
-import util
-util.set_path()
 
 from emulica.core.emulation import *
 from emulica.core.properties import SetupMatrix
@@ -62,7 +59,7 @@ EXP_RESULT_PRODUCT = [(1, [(6.0, 10.0, 'machine', 'p1')],
                       
 EXP_RESULT_MEAS = [(3, 20), (11.9, 19), (14.9, 30), (23.8, 29), (26.8, 40), (36.7, 39), (39.7, 50), (50.6, 49)]
 meas_result = []
-EMULATE_UNTIL = 70;
+EMULATE_UNTIL = 70
 
 class ControlCreate:
     def run(self, model):
@@ -127,16 +124,16 @@ def get_model():
     sink = Holder(model, "sink")
     espaceMachine = Holder(model, "espaceMachine")
 
-    obsSource = PushObserver(model, "obsSource", "source-ready", observe_type = False, holder = source)
+    PushObserver(model, "obsSource", "source-ready", observe_type = False, holder = source)
     measure1 = MeasurementObserver(model, "measure1", holder=source)
     # measure the length of the part, in 3 seconds
     measure1.add_program('L', 3, {'property': 'length'})
     measure2 = MeasurementObserver(model, "measure2", holder=espaceMachine)
     measure2.add_program('Lfast', "product['length']/10", {'property': 'length'})
-    obsMachine = PushObserver(model, "obsMachine", "machine-ready", holder = espaceMachine)
-    obsSink = PushObserver(model, "obsSink", "sink-ready", holder = sink)
+    PushObserver(model, "obsMachine", "machine-ready", holder = espaceMachine)
+    PushObserver(model, "obsSink", "sink-ready", holder = sink)
     
-    c = CreateAct(model, "create", source)
+    CreateAct(model, "create", source)
     sp = SpaceAct(model, "transporter")
     sp.add_program('load', 2, {'source':source, 'destination':espaceMachine})
     sp.add_program('unload', 2, {'source':espaceMachine, 'destination':sink})
@@ -155,10 +152,7 @@ def register_control(model):
     model.register_control(ControlMachine)
     return model
 
-class TestSim19(unittest.TestCase):
-    
-    def setUp(self):
-        print(self.id())
+class TestSim19:
     
     def test_ModelCreate(self):
         get_model()
@@ -171,10 +165,6 @@ class TestSim19(unittest.TestCase):
         model = get_model()
         model.emulate(until = EMULATE_UNTIL)
         for act, exp in zip(meas_result, EXP_RESULT_MEAS):
-            self.assertAlmostEqual(act[0], exp[0])
-            self.assertAlmostEqual(act[1], exp[1])
+            assert abs(act[0] - exp[0]) < 1e-6
+            assert abs(act[1] - exp[1]) < 1e-6
 
-
-if __name__ == '__main__':    
-    unittest.main()
-    

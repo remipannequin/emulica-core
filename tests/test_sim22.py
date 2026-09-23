@@ -1,5 +1,3 @@
-#!/usr/bin/python
-# -*- Mode: Python; coding: utf-8; indent-tabs-mode: nil; tab-width: 4 -*-
 ### BEGIN LICENSE
 # Copyright (C) 2013 Rémi Pannequin, Centre de Recherche en Automatique de Nancy remi.pannequin@univ-lorraine.fr
 # This program is free software: you can redistribute it and/or modify it 
@@ -16,13 +14,11 @@
 ### END LICENSE
 
 
-import util
-util.set_path()
-
-import unittest
 
 import logging
+
 from emulica.core import set_up_logging
+
 set_up_logging(logging.ERROR)
 
 """Test using control functions instead of Control Classes, because they usually have only one method..."""
@@ -40,7 +36,7 @@ EXP_RESULT = [(1, [], [(0, 'holder1')], 0, 4),
               (9, [], [(80, 'holder1')], 80, 84), 
               (10, [], [(90, 'holder1')], 90, 94)]
 
-EMULATE_UNTIL = 100;
+EMULATE_UNTIL = 100
 
 #Control processes
 def controlCreate(model):
@@ -87,7 +83,7 @@ def register_control(model):
     model.register_control_function(controlDispose)
     return model
 
-class TestSim1(unittest.TestCase):
+class TestSim22:
     """
     In this very simple example, we create the mot simple model possible:
     a create actuator put some product in a holder. These product trigger 
@@ -105,9 +101,7 @@ class TestSim1(unittest.TestCase):
         model.register_control(ControlCreate)
         model.register_control(ControlDispose)
     """
-    
-    def setUp(self):
-        print(self.id())
+
     
     def test_Start(self):
         model = get_model()
@@ -123,7 +117,7 @@ class TestSim1(unittest.TestCase):
                    p.space_history, 
                    p.create_time, 
                    p.dispose_time) for (pid, p) in model.products.items()]
-        self.assertEqual(result, EXP_RESULT)
+        assert result ==  EXP_RESULT
 
     """
     def test_MultipleRun(self):
@@ -135,9 +129,7 @@ class TestSim1(unittest.TestCase):
                    p.space_history, 
                    p.create_time, 
                    p.dispose_time) for (pid, p) in model.products.items()]
-        self.assertEqual(result, EXP_RESULT)
+        assert result ==  EXP_RESULT
     """
 
-if __name__ == '__main__':    
-    unittest.main()
 

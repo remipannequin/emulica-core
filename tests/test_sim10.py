@@ -1,6 +1,3 @@
-#!/usr/bin/python
-# -*- Mode: Python; coding: utf-8; indent-tabs-mode: nil; tab-width: 4 -*-
-
 ### BEGIN LICENSE
 # Copyright (C) 2013 Rémi Pannequin, Centre de Recherche en Automatique de Nancy remi.pannequin@univ-lorraine.fr
 # This program is free software: you can redistribute it and/or modify it 
@@ -24,17 +21,18 @@ two type of products are created, and then assembled, and finally put in invento
 
 
 
-import unittest
-
-import util
-util.set_path()
-
 import logging
+
+import pytest
+
 from emulica.core import set_up_logging
+
 set_up_logging(logging.WARNING)
 
-from emulica.core import emulation
 import logging
+
+from emulica.core import emulation
+
 logger = logging.getLogger('test_sim10')
 
 EXP_RESULT_RESOURCE = [[(5, 5, 'setup'), (5, 10.0, 'p'), (13.0, 18.0, 'p'), (21.0, 26.0, 'p'), (29.0, 34.0, 'p'), (37.0, 42.0, 'p'), (45.0, 50.0, 'p'), (53.0, 58.0, 'p')], 
@@ -57,15 +55,15 @@ EXP_RESULT_PRODUCT = [
 (13, [(53.0, 58.0, 'assy', 'p')], [(30, 'source1'), (51.0, 'trans'), (53.0, 'assy_space'), (58.0, 'trans'), (59.0, 'buffer'), (62.0, 'trans'), (64.0, 'unassy_space'), (69.0, 'trans'), (70.0, 'out1')], 30, 100.0), 
 (14, [(53.0, 58.0, 'assy', 'p')], [(35, 'source2'), (53.0, 'assy_space'), (58.0, 'trans'), (59.0, 'buffer'), (62.0, 'trans'), (64.0, 'unassy_space'), (69.0, 'out2')], 35, 100.0)]
 
-EMULATE_UNTIL = 100;
+EMULATE_UNTIL = 100
 
 
 class ControlCreate:
     def run(self, model):
         create1 = model.modules["create1"]
         create2 = model.modules["create2"]
-        rp_crea1 = create1.create_report_socket()
-        rp_crea2 = create2.create_report_socket()
+        create1.create_report_socket()
+        create2.create_report_socket()
         dates1 = [0, 1, 3, 7, 12, 20, 30]
         requests1 = [emulation.Request("create1", "create",params={'productType':'type1'}, date=d) for d in dates1]
         dates2 = [5, 6, 7, 9, 11, 23, 35]
@@ -142,26 +140,26 @@ class ControlUnassy:
             yield trans.request_socket.put(rq)
             
 
-
-def get_model():
+@pytest.fixture
+def model():
     model = emulation.Model()
     source1 = emulation.Holder(model, "source1")
-    obs_source1 = emulation.PushObserver(model, "obs_source1", holder = source1)
+    emulation.PushObserver(model, "obs_source1", holder = source1)
     source2 = emulation.Holder(model, "source2")
-    obs_source2 = emulation.PushObserver(model, "obs_source2", holder = source2)
-    create1 = emulation.CreateAct(model, "create1", destination = source1)
-    create2 = emulation.CreateAct(model, "create2", destination = source2)
+    emulation.PushObserver(model, "obs_source2", holder = source2)
+    emulation.CreateAct(model, "create1", destination = source1)
+    emulation.CreateAct(model, "create2", destination = source2)
     assy_space = emulation.Holder(model, "assy_space")
     unassy_space = emulation.Holder(model, "unassy_space")
-    obs_assy = emulation.PushObserver(model, "obs_assy", holder = assy_space)
+    emulation.PushObserver(model, "obs_assy", holder = assy_space)
     assy = emulation.AssembleAct(model, "assy", assy_holder = assy_space)
     unassy = emulation.DisassembleAct(model, "unassy", unassy_holder = unassy_space)
-    obs_unassy = emulation.PushObserver(model, "obs_unassy", holder = unassy_space)
+    emulation.PushObserver(model, "obs_unassy", holder = unassy_space)
     trans = emulation.SpaceAct(model, "trans")
     buff = emulation.Holder(model, "buffer")
     out1 = emulation.Holder(model, "out1")
     out2 = emulation.Holder(model, "out2")
-    obs_buff = emulation.PushObserver(model, "obs_buffer", holder = buff)
+    emulation.PushObserver(model, "obs_buffer", holder = buff)
     trans.add_program('load_assy', 2, {'source':source1, 'destination':assy_space})
     trans.add_program('unload_assy', 1, {'source':assy_space, 'destination':buff})
     trans.add_program('load_unassy', 2, {'source':buff, 'destination':unassy_space})
@@ -174,30 +172,15 @@ def get_model():
     return model
 
 
-class TestSim10(unittest.TestCase):
-    def setUp(self):
-        print(self.id())
-        
-    def test_ModelCreate(self):
-        get_model()
+def test_RunResults(model):
+    model.emulate(until = EMULATE_UNTIL)
+    result_product = [(pid, 
+                    p.shape_history, 
+                    p.space_history, 
+                    p.create_time, 
+                    p.dispose_time) for (pid, p) in model.products.items()]
+    result_resource = [model.modules["assy"].trace, model.modules["unassy"].trace]
+    #print(result_resource)
+    assert result_product ==  EXP_RESULT_PRODUCT
+    assert result_resource ==  EXP_RESULT_RESOURCE
 
-    def test_Start(self):
-        model = get_model()
-        model.emulate(until = EMULATE_UNTIL)
-
-    def test_RunResults(self):
-        model = get_model()
-        model.emulate(until = EMULATE_UNTIL)
-        result_product = [(pid, 
-                       p.shape_history, 
-                       p.space_history, 
-                       p.create_time, 
-                       p.dispose_time) for (pid, p) in model.products.items()]
-        result_resource = [model.modules["assy"].trace, model.modules["unassy"].trace]
-        #print(result_resource)
-        self.assertEqual(result_product, EXP_RESULT_PRODUCT)
-        self.assertEqual(result_resource, EXP_RESULT_RESOURCE)
-
-
-if __name__ == '__main__':    
-    unittest.main()

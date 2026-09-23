@@ -19,16 +19,16 @@
 """In this model, the create actuator is controled so that the level of product in the queue stay constant"""
 
 
-import unittest
+
 
 import logging
+
 from emulica.core import set_up_logging
+
 set_up_logging(logging.ERROR)
 
-#import util
-#util.set_path()
-
 from emulica.core import plot
+
 
 class MockEnv:
     def __init__(self):
@@ -45,10 +45,7 @@ class MockHolder:
         self.monitor.observe(v)
     
     
-class TestHolderPlot(unittest.TestCase):
-    
-    def setUp(self):
-        print(self.id())
+class TestHolderPlot:
 
     def test_ProcessTrace(self):
         chart = plot.HolderChart()
@@ -58,8 +55,8 @@ class TestHolderPlot(unittest.TestCase):
         chart.t_end = 10
         t,v = chart.process_trace(h.monitor.tseries(), h.monitor.yseries())
         print(t,v)
-        self.assertEqual(t, [0, 1, 1, 2, 2, 3, 3, 4, 4, 10])
-        self.assertEqual(v, [0, 0, 2, 2, 4, 4, 6, 6, 8, 8])
+        assert t ==  [0, 1, 1, 2, 2, 3, 3, 4, 4, 10]
+        assert v ==  [0, 0, 2, 2, 4, 4, 6, 6, 8, 8]
 
     def test_ProcessTrace0(self):
         chart = plot.HolderChart()
@@ -67,9 +64,6 @@ class TestHolderPlot(unittest.TestCase):
         chart.t_end = 10
         t,v = chart.process_trace(h.monitor.tseries(), h.monitor.yseries())
         print(t,v)
-        self.assertEqual(t, [0, 10])
-        self.assertEqual(v, [0, 0])
+        assert t ==  [0, 10]
+        assert v ==  [0, 0]
         
-
-if __name__ == '__main__':    
-    unittest.main()

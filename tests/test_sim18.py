@@ -1,5 +1,3 @@
-#!/usr/bin/python
-# -*- Mode: Python; coding: utf-8; indent-tabs-mode: nil; tab-width: 4 -*-
 ### BEGIN LICENSE
 # Copyright (C) 2013 Rémi Pannequin, Centre de Recherche en Automatique de Nancy remi.pannequin@univ-lorraine.fr
 # This program is free software: you can redistribute it and/or modify it 
@@ -17,14 +15,13 @@
 
 """Submodel: model properties: linking model properties and module parameters."""
 
-import unittest
+
 
 import logging
+
 from emulica.core import set_up_logging
+
 set_up_logging(logging.ERROR)
 
-import util
-util.set_path()
-
 from emulica.core.emulation import *
-from emulica.core.properties import SetupMatrix, ProgramTable
+from emulica.core.properties import ProgramTable, SetupMatrix

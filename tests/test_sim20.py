@@ -25,17 +25,18 @@ two type of products are created, and then assembled, and finally put in invento
 
 
 
-import unittest
 
-import util
-util.set_path()
 
 import logging
+
 from emulica.core import set_up_logging
+
 set_up_logging(logging.WARNING)
 
-from emulica.core import emulation
 import logging
+
+from emulica.core import emulation
+
 logger = logging.getLogger('test_sim20')
 
 EXP_RESULT_RESOURCE = [[(5, 5, 'setup'), (5, 10.0, 'p'), (13.0, 18.0, 'p'), (21.0, 26.0, 'p'), (29.0, 34.0, 'p'), (37.0, 42.0, 'p'), (45.0, 50.0, 'p'), (53.0, 58.0, 'p')], 
@@ -58,7 +59,7 @@ EXP_RESULT_PRODUCT = [
 (13, [(53.0, 58.0, 'assy', 'p')], [(30, 'source1'), (51.0, 'trans'), (53.0, 'assy_space'), (58.0, 'trans'), (59.0, 'buffer'), (62.0, 'trans'), (64.0, 'unassy_space'), (69.0, 'trans'), (70.0, 'out1')], 30, 100.0), 
 (14, [(53.0, 58.0, 'assy', 'p')], [(35, 'source2'), (53.0, 'assy_space'), (58.0, 'trans'), (59.0, 'buffer'), (62.0, 'trans'), (64.0, 'unassy_space'), (69.0, 'out2')], 35, 100.0)]
 
-EMULATE_UNTIL = 200;
+EMULATE_UNTIL = 200
 
 
 class ControlCreate:
@@ -207,9 +208,7 @@ def get_model():
     return model
 
 
-class TestSim20(unittest.TestCase):
-    def setUp(self):
-        print(self.id())
+class TestSim20:
         
     def test_ModelCreate(self):
         get_model()
@@ -243,16 +242,13 @@ class TestSim20(unittest.TestCase):
             out2.append(display_components(p))
         for p in [p for p in model.products.values() if p.product_type == 'carrier']:
             c.append(display_components(p))
-        self.assertListEqual(out1, [
+        assert out1 == [
             "P1(#2)->P2(#6)->P1(#3)",
             "P1(#5)->P2(#12)->P1(#7)",
-            "P1(#11)->P2(#17)->P1(#13)"])
-        self.assertListEqual(out2, [
+            "P1(#11)->P2(#17)->P1(#13)"]
+        assert out2 == [
             "P2(#8)->P1(#4)->P2(#10)",
             "P2(#14)->P1(#9)->P2(#16)",
-            "P2(#18)->P1(#15)->P2(#19)"])
-        self.assertListEqual(c, ["carrier(#1)","carrier(#20)"])
+            "P2(#18)->P1(#15)->P2(#19)"]
+        assert c == ["carrier(#1)","carrier(#20)"]
 
-
-if __name__ == '__main__':    
-    unittest.main()
