@@ -18,6 +18,8 @@
 
 import logging
 
+import pytest
+
 from emulica.core import set_up_logging
 
 set_up_logging(logging.ERROR)
@@ -118,7 +120,8 @@ class ControlMachine:
             yield sp.request_socket.put(Request("transporter", "move", params={"program":'unload'}))
 
 
-def get_model():
+@pytest.fixture
+def model():
     model = Model()
     source = Holder(model, "source")
     sink = Holder(model, "sink")
@@ -147,24 +150,10 @@ def get_model():
     model.register_control(ControlMachine)
     return model
 
-def register_control(model):
-    model.register_control(ControlCreate)
-    model.register_control(ControlMachine)
-    return model
 
-class TestSim19:
-    
-    def test_ModelCreate(self):
-        get_model()
-
-    def test_Start(self):
-        model = get_model()
-        model.emulate(until = EMULATE_UNTIL)
-
-    def test_RunResults(self):
-        model = get_model()
-        model.emulate(until = EMULATE_UNTIL)
-        for act, exp in zip(meas_result, EXP_RESULT_MEAS):
-            assert abs(act[0] - exp[0]) < 1e-6
-            assert abs(act[1] - exp[1]) < 1e-6
+def test_RunResults(model):
+    model.emulate(until = EMULATE_UNTIL)
+    for act, exp in zip(meas_result, EXP_RESULT_MEAS):
+        assert abs(act[0] - exp[0]) < 1e-6
+        assert abs(act[1] - exp[1]) < 1e-6
 

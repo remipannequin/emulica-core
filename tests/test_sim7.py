@@ -152,11 +152,11 @@ def get_model():
     sink = Holder(model, "sink")
     espaceMachine = Holder(model, "espaceMachine")
 
-    obsSource = PushObserver(model, "obsSource", "source-ready", observe_type = False, holder = source)
-    obsMachine = PushObserver(model, "obsMachine", "machine-ready", holder = espaceMachine)
-    obsSink = PushObserver(model, "obsSink", "sink-ready", holder = sink)
+    _obsSource = PushObserver(model, "obsSource", "source-ready", observe_type = False, holder = source)
+    _obsMachine = PushObserver(model, "obsMachine", "machine-ready", holder = espaceMachine)
+    _obsSink = PushObserver(model, "obsSink", "sink-ready", holder = sink)
     
-    c = CreateAct(model, "create", source)
+    _c = CreateAct(model, "create", source)
     sp = SpaceAct(model, "transporter")
     sp.add_program('load', 2, {'source':source, 'destination':espaceMachine})
     sp.add_program('unload', 3, {'source':espaceMachine, 'destination':sink})
@@ -168,7 +168,7 @@ def get_model():
     m.add('p1','p3',2)
     m.add('p3','p1',3)
     machine['setup'] = m
-    fail1 = Failure(model, "fail1", 15, 2, [machine])
+    _fail1 = Failure(model, "fail1", 15, 2, [machine])
     model.register_control(ControlCreate)
     model.register_control(ControlMachine)
     return model

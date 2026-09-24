@@ -2286,7 +2286,7 @@ class Holder(Module):
 
     def __init__(self, model, name, speed=0, capacity=0):
         Module.__init__(self, model, name)
-        self.observers = []
+        self.observers: list[PushObserver] = []
         self.properties.add_with_display(
             "capacity", properties.Display.INT, capacity, _("Capacity")
         )
@@ -2313,7 +2313,7 @@ class Holder(Module):
         """
         self.internal.set_content(products)
 
-    def put_product(self, product):
+    def put_product(self, product: Product):
         """Insert a product at the tail of the queue.
 
         Arguments:
@@ -2348,10 +2348,10 @@ class Holder(Module):
         self.internal.append(product)
         product.record_position(self.fullname())
         self.emit(Module.STATE_CHANGE_SIGNAL, len(self.internal))
-        self.__notif_observers(delay=self.internal.observation_delay())
+        self.__notif_observers()
         self.lock.release(lock_rq)
 
-    def fetch_product(self):
+    def fetch_product(self) -> Product | None:
         """Remove and return the product currently at the head of the queue.
 
         Returns:
@@ -2364,7 +2364,7 @@ class Holder(Module):
             raise EmulicaError(self, _("no product ready in this holder"))
         prod = self.internal.pop()
         self.emit(Module.STATE_CHANGE_SIGNAL, len(self.internal))
-        self.__notif_observers(delay=self.internal.observation_delay())
+        self.__notif_observers()
         return prod
 
     def get_products(self):
@@ -2375,7 +2375,7 @@ class Holder(Module):
         """
         return self.internal.product_list()
 
-    def __notif_observers(self, delay):
+    def __notif_observers(self):
         """Activate the process excecution method of the observers."""
         self.monitor.observe(len(self.internal))
         logger.debug(
@@ -2386,13 +2386,15 @@ class Holder(Module):
         for obs in self.observers:
             obs.update(self.internal)
             now = self.model.current_time()
+            delay = obs.logic.next_observation_delay(
+                self.internal, self.properties["speed"], self.properties["capacity"]
+            )
             logger.info(
                 _(
-                    """t={now}: reactivating obs {name} (ev is {ev}); product ready at {delayed}"""
+                    """t={now}: reactivating obs {name}; product ready at {delayed}"""
                 ).format(
                     now=now,
                     delayed=now + delay,
-                    ev=obs.process.reactivate,
                     name=obs.name,
                 )
             )
@@ -2418,15 +2420,15 @@ class HolderState:
         # __parent: the parent holder
         self.__parent = parent
 
-    def last(self):
+    def last(self) -> float:
         """Return the physical position of the last product in holder"""
         if len(self.__phy_pos) != 0:
             return self.__phy_pos[-1]
         else:
-            return 0
+            return 0.0
 
-    def positions(self):
-        """Return a list of (postion, product) tuples"""
+    def positions(self) -> list[tuple[float, Product]]:
+        """Return a list of (position, product) tuples"""
         self.update_positions()
         res = []
         assert len(self.__phy_pos) == len(self.__prod)
@@ -2453,14 +2455,7 @@ class HolderState:
             block = new_position + 1
         self.__last_time = self.__parent.current_time()
 
-    def observation_delay(self):
-        if self.__parent.properties["speed"] == 0 or len(self) == 0:
-            delay = 0
-        else:
-            delay = (self.__phy_pos[0]) / self.__parent.properties["speed"]
-        return delay
-
-    def append(self, product):
+    def append(self, product: Product):
         if self.__parent["capacity"] != 0:
             initial_pos = self.__parent["capacity"] - 1
         else:
@@ -2469,13 +2464,13 @@ class HolderState:
         self.__prod.append(product)
         self.update_positions()
 
-    def set_content(self, products):
+    def set_content(self, products: list[Product]):
         for pos, p in enumerate(products):
             self.__phy_pos.append(pos)
             self.__prod.append(p)
             # self.update_positions()
 
-    def pop(self):
+    def pop(self) -> Product | None:
         self.update_positions()
         if self.__phy_pos[0] < 1e-9:
             product = self.__prod.pop(0)
@@ -2494,14 +2489,21 @@ class HolderState:
         """Return the current number of product in the holder"""
         return len(self.__prod)
 
-    def product_list(self):
+    def product_list(self) -> list[Product]:
+        """Get the internal representation"""
         return self.__prod
 
-    def is_first_ready(self):
+    def is_first_ready(self) -> bool:
+        """Check whether the first product is ready i.e. at the end of the holder"""
         return (len(self.__prod) > 0) and (self.__phy_pos[0] < 1e-9)
 
-    def get_first(self):
+    def get_first(self) -> Product:
+        """Get the first product"""
         return self.__prod[0]
+
+    def get_first_pos(self) -> float:
+        """Return the physical position of the first product"""
+        return self.__phy_pos[0]
 
     def __repr__(self):
         return (
@@ -2513,6 +2515,10 @@ class HolderState:
 
 
 class ObservationLogic(ABC):
+    @abstractmethod
+    def set_observer(self, observer: PushObserver):
+        """Create a new Observation logic"""
+
     @abstractmethod
     def trigger(self, product_list: HolderState) -> bool:
         """Called when the state of the holder change. Return True
@@ -2528,6 +2534,14 @@ class ObservationLogic(ABC):
         """Called when the state of the holder change. Return True
         if the observer detected a falling edge (i.e. a "presence" report should be generated)
         """
+
+    @abstractmethod
+    def next_observation_delay(
+        self, product_list: HolderState, speed: float, capacity: float, auto = False
+    ) -> float:
+        """called when the state of the holder change (product added or removed).
+        Compute the delay for the next observation event (when the observer needs to be
+        reactivated)"""
 
 
 class FirstProductLogic(ObservationLogic):
@@ -2546,8 +2560,11 @@ class FirstProductLogic(ObservationLogic):
             value.
     """
 
-    def __init__(self, observer):
+    def __init__(self):
         self.__prod = None
+        self.observer = None
+
+    def set_observer(self, observer):
         self.observer = observer
 
     def trigger(self, product_list: HolderState) -> bool:
@@ -2555,6 +2572,7 @@ class FirstProductLogic(ObservationLogic):
         If the product that is at the first position has already been
         reported, return False.
         """
+        assert self.observer, "observer not set"
         product_list.update_positions()
         if product_list.is_first_ready():
             if self.__prod is None or (
@@ -2589,6 +2607,7 @@ class FirstProductLogic(ObservationLogic):
     def response(self, product_list: HolderState) -> Report:
         """Return a list of reports to send"""
         assert self.__prod
+        assert self.observer, "observer has not been set"
         report = Report(
             self.observer.fullname(),
             self.observer.properties["event_name"],
@@ -2602,6 +2621,23 @@ class FirstProductLogic(ObservationLogic):
         if self.observer["observe_absence"]:
             report.how["present"] = True
         return report
+
+    def next_observation_delay(
+        self, product_list: HolderState, speed: float, capacity: float, auto=False
+    ) -> float:
+        """Compute the delay that the first product take to reach
+        the front of the holder. Delay is zero if the holder as no speed or capacity,
+        else (in "conveyor mode") it depends of the physical position of the first product
+        and the speed of the holder"""
+        if speed == 0 or capacity == 0:
+            delay = 0
+        else:
+            if len(product_list) != 0:
+                first_pos = product_list.get_first_pos()
+                delay = first_pos / speed
+            else:
+                delay = 0
+        return delay
 
 
 class PushObserver(Module):
@@ -2617,6 +2653,8 @@ class PushObserver(Module):
     """
 
     logic: ObservationLogic
+    product_list: HolderState
+    holder: Holder
 
     def __init__(
         self,
@@ -2638,6 +2676,7 @@ class PushObserver(Module):
 
         Arguments:
             name -- module name
+            holder -- the observed holder
             event_name -- the name of the event which is raised
                           (default = None, then the name of the observer is
                           used instead)
@@ -2665,6 +2704,7 @@ class PushObserver(Module):
         self.connect(Module.PROPERTIES_CHANGE_SIGNAL, prop_changed)
         if holder != None:
             holder.observers.append(self)
+            self.holder = holder
         self.properties.add_with_display(
             "identify", properties.Display.BOOL_VALUE, identify, _("Observe identity")
         )
@@ -2683,7 +2723,8 @@ class PushObserver(Module):
         if logic:
             self.logic = logic
         else:
-            self.logic = FirstProductLogic(self)
+            self.logic = FirstProductLogic()
+        self.logic.set_observer(self)
         self.product_list = HolderState(self)
         self.model.register_emulation_module(self)
 
@@ -2738,39 +2779,56 @@ class PushObserver(Module):
                     logger.info("not adding reactivation: already running.")
 
         def run(self, module: PushObserver):
-            """Process Execution Method"""
+            """Process Execution Method for the observer."""
             assert module.report_socket
+            # loops indefinitely
             while True:
+                # Check if the observer is triggered using the observation logic
                 if not module.logic.trigger(module.product_list):
+                    # If not triggered
                     logger.info(_("t={t}: product not ready").format(t=self.env.now))
+                    # check if a product disapeared
                     if self.last_report is not None and module.logic.is_gone(
                         module.product_list
                     ):
                         # send message about product no longer present
-                        rp = self.last_report
+                        # Clone this report
+                        rp = copy.deepcopy(self.last_report)
+                        rp.when = self.env.now
                         rp.how["present"] = False
                         yield module.report_socket.put(rp)
                         self.last_report = None
-                    if len(module.product_list):
-                        # schedule event when product is ready ?
-                        # TODO: compute ready date
-                        # yield self.env.timeout(0.1)
-                        pass
-                    else:
+                    if len(module.product_list) == 0:
                         module.emit(Module.STATE_CHANGE_SIGNAL, False)
                 else:
+                    # If trigerred
                     module.emit(Module.STATE_CHANGE_SIGNAL, True)
-                    reports = module.logic.response(module.product_list)
+                    # Get a report (from the observation logic)
+                    report = module.logic.response(module.product_list)
                     if module.properties["observe_absence"]:
-                        self.last_report = reports
+                        # record report to eventualy report absence
+                        self.last_report = report
                     logger.info(_("t={0}: observation done!").format(self.env.now))
-                    yield module.report_socket.put(reports)
+                    # put the report on the socket
+                    yield module.report_socket.put(report)
+                    # Give the logic the opportunity to schedule a future
+                    # observation event
+                    delay = module.logic.next_observation_delay(
+                        module.product_list,
+                        module.holder.properties["speed"],
+                        module.holder.properties["capacity"],
+                        auto=True
+                    )
+                    if delay >= 0:
+                        self.reactivate(delay)
                 logger.info(
                     _(
                         """t={t}: observator passivated; waiting for event {ev} """
-                    ).format(t=self.env.now, ev=self.reactivate)
+                    ).format(t=self.env.now, ev=self.__reactivate)
                 )
-                # yield passivate, self
+                # wait for a reactivation event to occur
+                # i.e. an extrenal call to method "reactivate"
+                # This happen when a product is added or taken from the holder
                 yield self.__reactivate
                 logger.info(
                     _("t={t}: observator reactivated...").format(t=self.env.now)
