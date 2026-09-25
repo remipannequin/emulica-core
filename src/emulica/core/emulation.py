@@ -323,14 +323,14 @@ class Model(Module):
         self.control_func = []
         self.inputs = {}
         if parent is not None:
-            self.products = parent.products
+            self.products: dict[int, Product] = parent.products
             # if not path:
             #    logger.warning(_("a default path will be used"))
             self.path = path or f"{name}.emu"
             self.model.register_emulation_module(self)
         else:
             self.__next_pid = 1
-            self.products = {}
+            self.products: dict[int, Product] = {}
 
     def module_list(self):
         """Return the list of modules in this model, and in its submodels"""
@@ -707,7 +707,7 @@ class Product:
     done on the component.
     """
 
-    def __init__(self, model, pid=0, product_type="defaultType"):
+    def __init__(self, model: Model, pid=0, product_type="defaultType"):
         """Create a new product with its product identifier given from
         parameter 'pid', and its type from parameter 'product_type'
         If 'pid' as already been given to another product or is defaulted,
