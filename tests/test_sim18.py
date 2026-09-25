@@ -13,7 +13,7 @@
 # with this program.  If not, see <http://www.gnu.org/licenses/>.
 ### END LICENSE
 
-"""Submodel: model properties: linking model properties and module parameters."""
+"""Custom observation logic"""
 
 import logging
 import math
@@ -28,7 +28,7 @@ set_up_logging(logging.ERROR)
 from emulica.core.emulation import *
 
 
-class MyLogic(ObservationLogic):
+class PosObservationLogic(ObservationLogic):
     def __init__(self, obs_pos):
         self.obs_pos = obs_pos
         self.__prod = None
@@ -123,7 +123,7 @@ def observation_report():
 
 
 @pytest.fixture
-def sim18(observation_report):
+def model(observation_report):
     """Create a model with a custom observation logic
 
     create -> holder
@@ -133,7 +133,7 @@ def sim18(observation_report):
     model = Model(name="sim18")
     dest = Holder(model, name="holder", speed=1, capacity=10)
     _create = CreateAct(model, name="create", destination=dest)
-    logic = MyLogic(5)
+    logic = PosObservationLogic(5)
     PushObserver(
         model,
         holder=dest,
@@ -147,11 +147,11 @@ def sim18(observation_report):
     model.register_control_function(control_create)
     model.register_control_function(collect_reports, (model, observation_report))
 
-    return model, observation_report
+    return model
 
 
-def test_run(sim18):
-    model, observation_report = sim18
+def test_run(model, observation_report):
+    #model, observation_report = sim18
     model.emulate(until=20)
     _result_product = [
         (pid, p.shape_history, p.space_history, p.create_time, p.dispose_time)
@@ -177,3 +177,5 @@ def test_run(sim18):
         assert r1.when == t
         assert r1.how["present"] == presence
         assert r1.how["productID"] == pid
+
+

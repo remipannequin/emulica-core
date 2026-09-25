@@ -30,44 +30,39 @@ import logging
 import threading
 import time
 
-import emulica.core.emulation as emu
 from emulica.core import controler
 
-from . import test_sim1 as sim1
 
-
-class TestSim9:
-
-    def todotest_Start(self):
-        model = sim1.get_model()
-        sim1.register_control(model)
-        finished = threading.Condition()
-        def release_condition(model):
-            finished.acquire()
-            finished.notify()
-            finished.release()
-        
-        timer = controler.TimeControler(model, real_time = True, rt_factor = 10, until = sim1.EMULATE_UNTIL)
-        timer.add_callback(release_condition, controler.EVENT_FINISH)
-        timer.start()
-        #attente de 20s et *pause* de la simulation
-        time.sleep(2)
-        timer.pause()
-        #attente 10s et reprise
-        time.sleep(1)
-        timer.resume()
-        #attente de fin de simulation...
-        if not timer.finished:
-            finished.acquire()
-            finished.wait()
-            finished.release()
-        
-        result = [(pid, 
-                   p.shape_history, 
-                   p.space_history, 
-                   p.create_time, 
-                   p.dispose_time) for (pid, p) in model.products.items()]
-        assert result == EXP_RESULT
+def needfix_test_Start(sim1):
+    
+    #sim1.register_control(sim1.model)
+    finished = threading.Condition()
+    def release_condition(model):
+        finished.acquire()
+        finished.notify()
+        finished.release()
+    
+    timer = controler.TimeControler(sim1.model, real_time = True, rt_factor = 10, until = sim1.emulate_until)
+    timer.add_callback(release_condition, controler.EVENT_FINISH)
+    timer.start()
+    #attente de 20s et *pause* de la simulation
+    time.sleep(2)
+    timer.pause()
+    #attente 10s et reprise
+    time.sleep(1)
+    timer.resume()
+    #attente de fin de simulation...
+    if not timer.finished:
+        finished.acquire()
+        finished.wait()
+        finished.release()
+    
+    result = [(pid, 
+                p.shape_history, 
+                p.space_history, 
+                p.create_time, 
+                p.dispose_time) for (pid, p) in sim1.model.products.items()]
+    assert result == sim1.exp_result_product
 
 
 
