@@ -626,8 +626,11 @@ class Model(Module):
 
     def get_sim(self) -> simpy.Environment:
         """Return the SimPy.simulation object of this model"""
-        if self.is_main and self.sim:
-            return self.sim
+        if self.is_main:
+            if self.sim:
+                return self.sim
+            else:
+                raise Warning("Simulation not initialized in top-level Model")
         else:
             return self.model.get_sim()
 
@@ -732,10 +735,7 @@ class Product:
         # Get the top level model (i.e. 'main')
         self.model = model.top_level()
         self.model.products[pid] = self
-        if self.model.get_sim():
-            self.create_time = model.current_time()
-        else:
-            self.create_time = 0
+        self.create_time = model.current_time()
         self.dispose_time = 0
         self.product_type = product_type
         self.properties = properties.Registry(self, model.rng)
