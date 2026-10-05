@@ -1282,7 +1282,7 @@ class CreateAct(Actuator):
     """
 
     produce_keyword: ClassVar[str] = "create"
-    request_params: ClassVar[list[str]] = ["productType", "productID"]
+    request_params: ClassVar[list[str]] = ["productType", "productID", "productInstance"]
 
     def __init__(self, model, name, destination=None):
         Actuator.__init__(self, model, name, self.CreateProcess)
@@ -1341,9 +1341,13 @@ class CreateAct(Actuator):
                     prod_type = request_cmd.how["productType"]
                 else:
                     prod_type = "defaulType"
+                if "productInstance" in request_cmd.how:
+                    prod = request_cmd.how["productInstance"]
+                    assert isinstance(prod, Product), "the productInstance must be a subtype of Product"
+                else:
+                    prod = Product(module.model, pid, prod_type)
                 module.quantity_created += 1
                 module.emit(Module.STATE_CHANGE_SIGNAL, prod_type)
-                prod = Product(module.model, pid, prod_type)
                 # Set physical properties of the product
                 for prop, value in module.properties["product_prop"].items():
                     prod[prop] = value
