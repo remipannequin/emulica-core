@@ -2309,7 +2309,7 @@ class Holder(Module):
         self.emit(Module.PROPERTIES_CHANGE_SIGNAL, "holder")
         self.emit(Module.STATE_CHANGE_SIGNAL, len(self.internal))
 
-    def set_content(self, products):
+    def set_content(self, products: list[Product]):
         """Set products as the content of the holder.
         this should be called before emulation start.
         Arguments:
@@ -2323,8 +2323,8 @@ class Holder(Module):
         Arguments:
             product -- the product that must be inserted
         """
-        capacity = self.properties["capacity"]
-        speed = self.properties["speed"]
+        capacity = self.properties.get("capacity", 0)
+        speed = self.properties.get("speed", 0)
         pos = self.internal.positions()
         p_last = self.internal.last()
         logger.info(
@@ -2391,7 +2391,7 @@ class Holder(Module):
             obs.update(self.internal)
             now = self.model.current_time()
             delay = obs.logic.next_observation_delay(
-                self.internal, self.properties["speed"], self.properties["capacity"]
+                self.internal, self.properties.get("speed", 0), self.properties.get("capacity", 0)
             )
             logger.info(
                 _(
