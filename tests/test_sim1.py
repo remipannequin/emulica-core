@@ -1,5 +1,3 @@
-#!/usr/bin/python
-# -*- Mode: Python; coding: utf-8; indent-tabs-mode: nil; tab-width: 4 -*-
 ### BEGIN LICENSE
 # Copyright (C) 2013 Rémi Pannequin, Centre de Recherche en Automatique de Nancy remi.pannequin@univ-lorraine.fr
 # This program is free software: you can redistribute it and/or modify it 
@@ -18,6 +16,8 @@
 
 import logging
 
+from helpers import extract_prod_trace
+
 from emulica.core import set_up_logging
 
 set_up_logging(logging.ERROR)
@@ -32,13 +32,8 @@ a dispose actuator thanks to a product observer on the holder.
 
 def test_RunResults(sim1):
     model = sim1.model
-    
     model.emulate(until = sim1.emulate_until)
-    result = [(pid, 
-                p.shape_history, 
-                p.space_history, 
-                p.create_time, 
-                p.dispose_time) for (pid, p) in model.products.items()]
+    result = extract_prod_trace(model)
     assert result == sim1.exp_result_product
 
 
@@ -46,11 +41,7 @@ def test_MultipleRun(sim1):
     model = sim1.model
     model.emulate(until = sim1.emulate_until)
     model.emulate(until = sim1.emulate_until)
-    result = [(pid, 
-                p.shape_history, 
-                p.space_history, 
-                p.create_time, 
-                p.dispose_time) for (pid, p) in model.products.items()]
+    result = extract_prod_trace(model)
     assert result == sim1.exp_result_product
 
 

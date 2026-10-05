@@ -18,6 +18,8 @@
 
 import logging
 
+import pytest
+
 from emulica.core import set_up_logging
 
 set_up_logging(logging.ERROR)
@@ -112,16 +114,17 @@ class ObsMonitor:
             r = yield report.get()
             pos_list.append((r.when, r.how['ID_by_position']))
             
-            
-def get_model(stepping = False):
+
+@pytest.fixture        
+def model(stepping = False):
     model = emu.Model()
     h = emu.Holder(model, "holder1")
     h['capacity'] = 5
     h['speed'] = 2 #go forward 1 unit every 0.5 unit of time
-    obs1 = emu.PushObserver(model, "observer1", "ev1", observe_type = False, holder = h)
-    obs2 = emu.PullObserver(model, "observer2", "position", holder = h)
-    c = emu.CreateAct(model, "create1", h)
-    d = emu.DisposeAct(model, "dispose1", h)
+    _obs1 = emu.PushObserver(model, "observer1", "ev1", observe_type = False, holder = h)
+    _obs2 = emu.PullObserver(model, "observer2", "position", holder = h)
+    _c = emu.CreateAct(model, "create1", h)
+    _d = emu.DisposeAct(model, "dispose1", h)
     model.register_control(ControlDispose)
     model.register_control(ControlCreate)
     model.register_control(ObsMonitor)
@@ -134,20 +137,14 @@ def register_control(model):
     return model
 
 
-class TestSim8:
-    
-    def test_ModelCreate(self):
-        get_model()
-
-    def test_RunResults(self):
-        model = get_model()
-        model.emulate(until = EMULATE_UNTIL)
-        result = [(pid, 
-               p.shape_history, 
-               p.space_history, 
-               p.create_time, 
-               p.dispose_time) for (pid, p) in model.products.items()]
-        assert result ==  EXP_RESULT
-        assert pos_list ==  EXP_RESULT_POSITION
+def test_RunResults(model):
+    model.emulate(until = EMULATE_UNTIL)
+    result = [(pid, 
+            p.shape_history, 
+            p.space_history, 
+            p.create_time, 
+            p.dispose_time) for (pid, p) in model.products.items()]
+    assert result ==  EXP_RESULT
+    assert pos_list ==  EXP_RESULT_POSITION
 
 

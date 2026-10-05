@@ -29,6 +29,8 @@ two type of products are created, and then assembled, and finally put in invento
 
 import logging
 
+import pytest
+
 from emulica.core import set_up_logging
 
 set_up_logging(logging.WARNING)
@@ -168,30 +170,31 @@ class ControlUnassy:
             n += 1
 
 
-def get_model():
+@pytest.fixture
+def model():
     model = emulation.Model()
     source1 = emulation.Holder(model, "input")
-    obs_source1 = emulation.PushObserver(model, "obs_input", holder = source1)
+    _obs_source1 = emulation.PushObserver(model, "obs_input", holder = source1)
     source2 = emulation.Holder(model, "source_part1")
-    obs_source2 = emulation.PushObserver(model, "obs_source_part1", holder = source2)
+    _obs_source2 = emulation.PushObserver(model, "obs_source_part1", holder = source2)
     source3 = emulation.Holder(model, "source_part2")
-    obs_source3 = emulation.PushObserver(model, "obs_source_part2", holder = source3)
+    _obs_source3 = emulation.PushObserver(model, "obs_source_part2", holder = source3)
 
-    create1 = emulation.CreateAct(model, "create_carrier", destination = source1)
-    create2 = emulation.CreateAct(model, "create_part1", destination = source2)
-    create3 = emulation.CreateAct(model, "create_part2", destination = source3)
+    _create1 = emulation.CreateAct(model, "create_carrier", destination = source1)
+    _create2 = emulation.CreateAct(model, "create_part1", destination = source2)
+    _create3 = emulation.CreateAct(model, "create_part2", destination = source3)
 
     assy_space = emulation.Holder(model, "assy_space")
     unassy_space = emulation.Holder(model, "unassy_space")
-    obs_assy = emulation.PushObserver(model, "obs_assy", holder = assy_space)
+    _obs_assy = emulation.PushObserver(model, "obs_assy", holder = assy_space)
     assy = emulation.AssembleAct(model, "assy", assy_holder = assy_space)
     unassy = emulation.DisassembleAct(model, "unassy", unassy_holder = unassy_space)
-    obs_unassy = emulation.PushObserver(model, "obs_unassy", holder = unassy_space)
+    _obs_unassy = emulation.PushObserver(model, "obs_unassy", holder = unassy_space)
     trans = emulation.SpaceAct(model, "trans")
     buff = emulation.Holder(model, "buffer")
     out1 = emulation.Holder(model, "out1")
     out2 = emulation.Holder(model, "out2")
-    obs_buff = emulation.PushObserver(model, "obs_buffer", holder = buff)
+    _obs_buff = emulation.PushObserver(model, "obs_buffer", holder = buff)
     trans.add_program('load_assy', 2, {'source':source1, 'destination':assy_space})
     trans.add_program('unload_assy', 1, {'source':assy_space, 'destination':buff})
     trans.add_program('load_unassy', 2, {'source':buff, 'destination':unassy_space})
@@ -208,47 +211,40 @@ def get_model():
     return model
 
 
-class TestSim20:
-        
-    def test_ModelCreate(self):
-        get_model()
+def test_Start(model):
+    model.emulate(until = EMULATE_UNTIL)
 
-    def test_Start(self):
-        model = get_model()
-        model.emulate(until = EMULATE_UNTIL)
 
+def test_RunResults(model):
+    model.emulate(until = EMULATE_UNTIL)
+    prod_out1 = [(pid, p.product_type, p.space_history[-1][1]) for (pid, p) in model.products.items()]
     
-    def test_RunResults(self):
-        model = get_model()
-        model.emulate(until = EMULATE_UNTIL)
-        prod_out1 = [(pid, p.product_type, p.space_history[-1][1]) for (pid, p) in model.products.items()]
+    def display_components(p):
         
-        def display_components(p):
-            
-            s = f"{p.product_type}(#{p.pid})"
-            for k, v in p.components.items():
-                if k == '':
-                    s += f"->{display_components(v)}"
-                else:
-                    s += f" {k}: {display_components(v)}"
-            return s
-        out1 = []
-        out2 = []
-        c = []
-        for p in model.modules['out1'].get_products():
-            out1.append(display_components(p))
-        print("in out2")
-        for p in model.modules['out2'].get_products():
-            out2.append(display_components(p))
-        for p in [p for p in model.products.values() if p.product_type == 'carrier']:
-            c.append(display_components(p))
-        assert out1 == [
-            "P1(#2)->P2(#6)->P1(#3)",
-            "P1(#5)->P2(#12)->P1(#7)",
-            "P1(#11)->P2(#17)->P1(#13)"]
-        assert out2 == [
-            "P2(#8)->P1(#4)->P2(#10)",
-            "P2(#14)->P1(#9)->P2(#16)",
-            "P2(#18)->P1(#15)->P2(#19)"]
-        assert c == ["carrier(#1)","carrier(#20)"]
+        s = f"{p.product_type}(#{p.pid})"
+        for k, v in p.components.items():
+            if k == '':
+                s += f"->{display_components(v)}"
+            else:
+                s += f" {k}: {display_components(v)}"
+        return s
+    out1 = []
+    out2 = []
+    c = []
+    for p in model.modules['out1'].get_products():
+        out1.append(display_components(p))
+    print("in out2")
+    for p in model.modules['out2'].get_products():
+        out2.append(display_components(p))
+    for p in [p for p in model.products.values() if p.product_type == 'carrier']:
+        c.append(display_components(p))
+    assert out1 == [
+        "P1(#2)->P2(#6)->P1(#3)",
+        "P1(#5)->P2(#12)->P1(#7)",
+        "P1(#11)->P2(#17)->P1(#13)"]
+    assert out2 == [
+        "P2(#8)->P1(#4)->P2(#10)",
+        "P2(#14)->P1(#9)->P2(#16)",
+        "P2(#18)->P1(#15)->P2(#19)"]
+    assert c == ["carrier(#1)","carrier(#20)"]
 

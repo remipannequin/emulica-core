@@ -1,5 +1,3 @@
-#!/usr/bin/python
-# -*- Mode: Python; coding: utf-8; indent-tabs-mode: nil; tab-width: 4 -*-
 ### BEGIN LICENSE
 # Copyright (C) 2013 Rémi Pannequin, Centre de Recherche en Automatique de Nancy remi.pannequin@univ-lorraine.fr
 # This program is free software: you can redistribute it and/or modify it 
@@ -132,11 +130,11 @@ def get_model():
     sink = Holder(model, "sink")
     espaceMachine = Holder(model, "espaceMachine")
 
-    obsSource = PushObserver(model, "obsSource", "source-ready", observe_type = False, holder = source)
-    obsMachine = PushObserver(model, "obsMachine", "machine-ready", holder = espaceMachine)
-    obsSink = PushObserver(model, "obsSink", "sink-ready", holder = sink)
+    _obsSource = PushObserver(model, "obsSource", "source-ready", observe_type = False, holder = source)
+    _obsMachine = PushObserver(model, "obsMachine", "machine-ready", holder = espaceMachine)
+    _obsSink = PushObserver(model, "obsSink", "sink-ready", holder = sink)
     
-    c = CreateAct(model, "create", source)
+    _c = CreateAct(model, "create", source)
     sp = SpaceAct(model, "transporter")
     sp.add_program('load', 2, {'source':source, 'destination':espaceMachine})
     sp.add_program('unload', 2, {'source':espaceMachine, 'destination':sink})
@@ -157,24 +155,19 @@ def register_control(model):
     model.register_control(ControlMachine)
     return model
 
-class TestSim4:
-    
-    def test_ModelCreate(self):
-        get_model()
 
-    def test_Start(self):
-        model = get_model()
-        model.emulate(until = EMULATE_UNTIL)
+def test_Start(model):
+    model.emulate(until = EMULATE_UNTIL)
 
-    def test_RunResults(self):
-        model = get_model()
-        model.emulate(until = EMULATE_UNTIL)
-        result_product = [(pid, p.shape_history, 
-                       p.space_history, 
-                       p.create_time, 
-                       p.dispose_time) for (pid, p) in model.products.items()]
-        result_resource = [model.modules["transporter"].trace, model.modules["machine"].trace]
-        assert result_product ==  EXP_RESULT_PRODUCT
-        assert result_resource ==  EXP_RESULT_RESOURCE
+
+def test_RunResults(model):
+    model.emulate(until = EMULATE_UNTIL)
+    result_product = [(pid, p.shape_history, 
+                    p.space_history, 
+                    p.create_time, 
+                    p.dispose_time) for (pid, p) in model.products.items()]
+    result_resource = [model.modules["transporter"].trace, model.modules["machine"].trace]
+    assert result_product ==  EXP_RESULT_PRODUCT
+    assert result_resource ==  EXP_RESULT_RESOURCE
 
 

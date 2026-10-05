@@ -14,9 +14,6 @@ set_up_logging(logging.ERROR)
 from emulica.core.emulation import *
 from emulica.core.properties import SetupMatrix
 
-ProductTrace = list[tuple[int, list, list, dict, float, float]]
-ResourceTrace = list[list[tuple[float, float, str]]]
-
 
 @dataclass
 class SimTest:
@@ -24,14 +21,6 @@ class SimTest:
     emulate_until: float
     exp_result_product: ProductTrace | None = None
     exp_result_resource: ResourceTrace | None = None
-
-
-def extract_prod_trace(model: Model) -> ProductTrace:
-    return [
-        (pid, p.shape_history, p.space_history, p.create_time, p.dispose_time)
-        for (pid, p) in model.products.items()
-    ]
-
 
 class ControlCreate:
     def run(self, model):
@@ -95,16 +84,16 @@ def sim1() -> SimTest:
     a dispose actuator thanks to a product observer on the holder.
     """
     EXP_RESULT = [
-        (1, [], [(0, "holder1")], 0, 4),
-        (2, [], [(10, "holder1")], 10, 14),
-        (3, [], [(20, "holder1")], 20, 24),
-        (4, [], [(30, "holder1")], 30, 34),
-        (5, [], [(40, "holder1")], 40, 44),
-        (6, [], [(50, "holder1")], 50, 54),
-        (7, [], [(60, "holder1")], 60, 64),
-        (8, [], [(70, "holder1")], 70, 74),
-        (9, [], [(80, "holder1")], 80, 84),
-        (10, [], [(90, "holder1")], 90, 94),
+        (1, [], [(0, "holder1")], {}, 0., 4.),
+        (2, [], [(10, "holder1")], {},10., 14.),
+        (3, [], [(20, "holder1")], {},20., 24.),
+        (4, [], [(30, "holder1")], {},30., 34.),
+        (5, [], [(40, "holder1")], {},40., 44.),
+        (6, [], [(50, "holder1")], {},50., 54.),
+        (7, [], [(60, "holder1")], {},60., 64.),
+        (8, [], [(70, "holder1")], {},70., 74.),
+        (9, [], [(80, "holder1")], {}, 80., 84.),
+        (10, [], [(90, "holder1")], {},90., 94.),
     ]
 
     EMULATE_UNTIL = 100
@@ -118,7 +107,7 @@ def sim1() -> SimTest:
                 m = Request("create1", "create")
                 yield createModule.request_socket.put(m)
                 # print "send request to create actuator"
-                rp = yield report.get()
+                _rp = yield report.get()
                 # print(rp)
                 # print "got report from create actuator"
                 yield model.get_sim().timeout(10)
@@ -130,7 +119,7 @@ def sim1() -> SimTest:
             report = observerModule.create_report_socket()
             act_report = disposeModule.create_report_socket()
             while True:
-                rp = yield report.get()
+                _rp = yield report.get()
                 # print("got report from observer1", rp)
                 # print("sending request to dispose")
                 r = Request(
@@ -138,7 +127,7 @@ def sim1() -> SimTest:
                 )
                 # print(r)
                 yield disposeModule.request_socket.put(r)
-                r2 = yield act_report.get()
+                _r2 = yield act_report.get()
                 # print("got report from dispose act", r2)
 
     model = Model()
@@ -214,22 +203,22 @@ def sim14():
 
     EXP_RESULT_RESOURCE_14 = [
         [
-            (0, 0, "setup"),
-            (0, 2, "load"),
-            (7, 7, "setup"),
-            (7, 9, "unload"),
-            (9, 9, "setup"),
-            (9, 11, "load"),
-            (14, 14, "setup"),
-            (14, 16, "unload"),
-            (16, 16, "setup"),
-            (16, 18, "load"),
-            (24, 24, "setup"),
-            (24, 26, "unload"),
-            (26, 26, "setup"),
-            (26, 28, "load"),
-            (32, 32, "setup"),
-            (32, 34, "unload"),
+            (0., 0., "setup"),
+            (0., 2., "load"),
+            (7., 7., "setup"),
+            (7., 9., "unload"),
+            (9., 9., "setup"),
+            (9., 11., "load"),
+            (14., 14., "setup"),
+            (14., 16., "unload"),
+            (16., 16., "setup"),
+            (16., 18., "load"),
+            (24., 24., "setup"),
+            (24., 26., "unload"),
+            (26., 26., "setup"),
+            (26., 28., "load"),
+            (32., 32., "setup"),
+            (32., 34., "unload"),
         ],
         [
             (2, 3, "setup"),
@@ -249,15 +238,15 @@ def sim14():
     sink = Holder(model, "sink")
     espaceMachine = Holder(model, "espaceMachine")
 
-    obsSource = PushObserver(
+    _obsSource = PushObserver(
         model, "obsSource", "source-ready", observe_type=False, holder=source
     )
-    obsMachine = PushObserver(
+    _obsMachine = PushObserver(
         model, "obsMachine", "machine-ready", holder=espaceMachine
     )
-    obsSink = PushObserver(model, "obsSink", "sink-ready", holder=sink)
+    _obsSink = PushObserver(model, "obsSink", "sink-ready", holder=sink)
 
-    c = CreateAct(model, "create", source)
+    _c = CreateAct(model, "create", source)
     sp = SpaceAct(model, "transporter")
     sp.add_program("load", 2, {"source": source, "destination": espaceMachine})
     sp.add_program("unload", 2, {"source": espaceMachine, "destination": sink})
@@ -289,6 +278,6 @@ def sim12() -> SimTest:
 
     model = Model()
     h = Holder(model, "holder1")
-    c = CreateAct(model, "create1", h)
-    o = PushObserver(model, "obs", "ev1", observe_type=False, holder=h)
+    _c = CreateAct(model, "create1", h)
+    _o = PushObserver(model, "obs", "ev1", observe_type=False, holder=h)
     return SimTest(model, EMULATE_UNTIL, EXP_RESULT)

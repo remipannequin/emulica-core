@@ -1,5 +1,3 @@
-#!/usr/bin/python
-# -*- Mode: Python; coding: utf-8; indent-tabs-mode: nil; tab-width: 4 -*-
 ### BEGIN LICENSE
 # Copyright (C) 2013 Rémi Pannequin, Centre de Recherche en Automatique de Nancy remi.pannequin@univ-lorraine.fr
 # This program is free software: you can redistribute it and/or modify it 
@@ -19,9 +17,9 @@
 """In this model, the create actuator is controled so that the level of product in the queue stay constant"""
 
 
-
-
 import logging
+
+import pytest
 
 from emulica.core import set_up_logging
 
@@ -152,32 +150,27 @@ class ControlDispose:
             yield rp_obs.get()
             yield disposeModule.request_socket.put(Request("dispose1","dispose",date=model.get_sim().now+1))
 
-def get_model():
+@pytest.fixture
+def model():
     model = Model()
     h = Holder(model, "holder1")
-    obs1 = PushObserver(model, "observer1", "ev1", observe_type = False, holder = h)
-    c = CreateAct(model,"create1", h)
-    d = DisposeAct(model,"dispose1", h)
+    _obs1 = PushObserver(model, "observer1", "ev1", observe_type = False, holder = h)
+    _c = CreateAct(model,"create1", h)
+    _d = DisposeAct(model,"dispose1", h)
     model.register_control(ControlDispose)
     model.register_control(ControlCreate)
     return model
     
-    
-class TestSim5:
-    
-    def test_ModelCreate(self):
-        get_model()
 
-    def test_Start(self):
-        model = get_model()
-        model.emulate(until = EMULATE_UNTIL)
+def test_Start(model):
+    model.emulate(until = EMULATE_UNTIL)
 
-    def test_RunResults(self):
-        model = get_model()
-        model.emulate(until = EMULATE_UNTIL)
-        result_product = [(pid, p.shape_history, 
-                       p.space_history, 
-                       p.create_time, 
-                       p.dispose_time) for (pid, p) in model.products.items()]
-        assert result_product ==  EXP_RESULT_PRODUCT
+
+def test_RunResults(model):
+    model.emulate(until = EMULATE_UNTIL)
+    result_product = [(pid, p.shape_history, 
+                    p.space_history, 
+                    p.create_time, 
+                    p.dispose_time) for (pid, p) in model.products.items()]
+    assert result_product ==  EXP_RESULT_PRODUCT
 

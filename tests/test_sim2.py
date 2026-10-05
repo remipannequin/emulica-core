@@ -1,4 +1,3 @@
-#!/usr/bin/python
 ### BEGIN LICENSE
 # Copyright (C) 2013 Rémi Pannequin, Centre de Recherche en Automatique de Nancy remi.pannequin@univ-lorraine.fr
 # This program is free software: you can redistribute it and/or modify it 
@@ -19,6 +18,8 @@ Create -> holder -> space -> holder
 """
 
 import logging
+
+import pytest
 
 from emulica.core import set_up_logging
 
@@ -59,7 +60,7 @@ class ControlSpace:
         obs1 = model.modules["observer1"]
         report = obs1.create_report_socket()
         while True:
-            ev = yield report.get()
+            _ev = yield report.get()
             #print ev
             rq = Request("space1","move",params={'program':'p1'})
             yield sp.request_socket.put(rq)
@@ -73,12 +74,13 @@ class MonitorSpace:
             yield report.get()
             
 
-def get_model():
+@pytest.fixture
+def model():
     model = Model()
     h1 = Holder(model, "h1")
     h2 = Holder(model, "h2")
-    obs1 = PushObserver(model, "observer1", "ev1", holder = h1)
-    c = CreateAct(model, "create1", h1)
+    _obs1 = PushObserver(model, "observer1", "ev1", holder = h1)
+    _c = CreateAct(model, "create1", h1)
     sp = SpaceAct(model, "space1")
     sp.add_program('p1', 2, {'source':h1, 'destination':h2})
     initialize_control(model)
@@ -90,24 +92,18 @@ def initialize_control(model):
     model.register_control(MonitorSpace)
   
 
-class TestSim2:
-    
-    def test_ModelCreate(self):
-        get_model()
+def test_Start(model):
+    model.emulate(until = EMULATE_UNTIL)
 
-    def test_Start(self):
-        model = get_model()
-        model.emulate(until = EMULATE_UNTIL)
 
-    def test_RunResults(self):
-        model = get_model()
-        model.emulate(until = EMULATE_UNTIL)
-        result_product = [(pid, p.shape_history, 
-                       p.space_history, 
-                       p.create_time, 
-                       p.dispose_time) for (pid, p) in model.products.items()]
-        result_resource = model.modules["space1"].trace
-        assert result_product ==  EXP_RESULT_PRODUCT
-        assert result_resource ==  EXP_RESULT_RESOURCE
+def test_RunResults(model):
+    model.emulate(until = EMULATE_UNTIL)
+    result_product = [(pid, p.shape_history, 
+                    p.space_history, 
+                    p.create_time, 
+                    p.dispose_time) for (pid, p) in model.products.items()]
+    result_resource = model.modules["space1"].trace
+    assert result_product ==  EXP_RESULT_PRODUCT
+    assert result_resource ==  EXP_RESULT_RESOURCE
 
 

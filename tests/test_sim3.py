@@ -20,6 +20,8 @@ source -> machine -> sink
 
 import logging
 
+import pytest
+
 from emulica.core import set_up_logging
 
 set_up_logging(logging.ERROR)
@@ -129,14 +131,15 @@ class ControlMachine:
             yield sp.request_socket.put(Request("transporter", "move", params={"program":'unload'}))
 
 
-def get_model():
+@pytest.fixture
+def model():
     model = Model()
     source = Holder(model, "source")
     sink = Holder(model, "sink")
     espaceMachine = Holder(model, "espaceMachine")
-    obsSource = PushObserver(model, "obsSource", "source-ready", holder = source)
-    obsMachine = PushObserver(model, "obsMachine", "machine-ready", holder = espaceMachine)
-    c = CreateAct(model, "create", source)
+    _obsSource = PushObserver(model, "obsSource", "source-ready", holder = source)
+    _obsMachine = PushObserver(model, "obsMachine", "machine-ready", holder = espaceMachine)
+    _c = CreateAct(model, "create", source)
     sp = SpaceAct(model, "transporter")
     sp.add_program('load', 2, {'source':source, 'destination':espaceMachine})
     sp.add_program('unload', 3, {'source':espaceMachine, 'destination':sink})
@@ -155,23 +158,18 @@ def initialize_control(model):
     model.register_control(ControlCreate)
     model.register_control(ControlMachine)
 
-class TestSim3:
-        
-    def test_ModelCreate(self):
-        get_model()
 
-    def test_Start(self):
-        model = get_model()
-        model.emulate(until = EMULATE_UNTIL)
+def test_Start(model):
+    model.emulate(until = EMULATE_UNTIL)
 
-    def test_RunResults(self):
-        model = get_model()
-        model.emulate(until = EMULATE_UNTIL)
-        result_product = [(pid, p.shape_history, 
-                       p.space_history, 
-                       p.create_time, 
-                       p.dispose_time) for (pid, p) in model.products.items()]
-        result_resource = [model.modules["transporter"].trace, model.modules["machine"].trace] 
-        assert result_product ==  EXP_RESULT_PRODUCT
-        assert result_resource ==  EXP_RESULT_RESOURCE
+
+def test_RunResults(model):
+    model.emulate(until = EMULATE_UNTIL)
+    result_product = [(pid, p.shape_history, 
+                    p.space_history, 
+                    p.create_time, 
+                    p.dispose_time) for (pid, p) in model.products.items()]
+    result_resource = [model.modules["transporter"].trace, model.modules["machine"].trace] 
+    assert result_product ==  EXP_RESULT_PRODUCT
+    assert result_resource ==  EXP_RESULT_RESOURCE
 

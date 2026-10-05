@@ -17,6 +17,8 @@
 
 import logging
 
+import pytest
+
 from emulica.core import set_up_logging
 
 set_up_logging(logging.ERROR)
@@ -192,26 +194,27 @@ def create_submodel(parent, name, delay):
     machine["setup"] = m
     initialize_control_submodel(model)
 
-    def set_delay(value):
-        machine["program_table"]["p2"]
-
     return model
 
 
 def initialize_control_submodel(model):
     model.register_control(ControlCell)
 
-
-def get_model():
+@pytest.fixture
+def model():
     model = Model()
     submodel = create_submodel(model, "cell", 10)
     p_table = submodel["p_table"]
+    assert p_table is not None
     p_table.add_program("p1", 6)
     p_table.add_program("p2", 7)
     p_table.add_program("p3", 8)
     source = model.get_module("cell.source")
+    assert source
     CreateAct(model, "create", source)
     sink = model.get_module("cell.sink")
+    assert sink
+    assert type(sink) is Holder
     DisposeAct(model, "dispose", sink)
     PushObserver(model, "obsSink", "sink-ready", holder=sink)
     model.register_control(ControlCreate)
@@ -224,25 +227,19 @@ def initialize_control(model):
     model.register_control(ControlDispose)
 
 
-class TestSim17:
+def test_Start(model):
+    model.emulate(until=EMULATE_UNTIL)
 
-    def test_ModelCreate(self):
-        get_model()
 
-    def test_Start(self):
-        model = get_model()
-        model.emulate(until=EMULATE_UNTIL)
-
-    def test_RunResults(self):
-        model = get_model()
-        model.emulate(until=EMULATE_UNTIL)
-        result_product = [
-            (pid, p.shape_history, p.space_history, p.create_time, p.dispose_time)
-            for (pid, p) in model.products.items()
-        ]
-        result_resource = [
-            model.get_module("cell.transporter").trace,
-            model.get_module("cell.machine").trace,
-        ]
-        assert result_product == EXP_RESULT_PRODUCT
-        assert result_resource == EXP_RESULT_RESOURCE
+def test_RunResults(model):
+    model.emulate(until=EMULATE_UNTIL)
+    result_product = [
+        (pid, p.shape_history, p.space_history, p.create_time, p.dispose_time)
+        for (pid, p) in model.products.items()
+    ]
+    result_resource = [
+        model.get_module("cell.transporter").trace,
+        model.get_module("cell.machine").trace,
+    ]
+    assert result_product == EXP_RESULT_PRODUCT
+    assert result_resource == EXP_RESULT_RESOURCE

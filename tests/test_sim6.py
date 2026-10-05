@@ -27,6 +27,7 @@ import pytest
 
 from emulica.core import emulation as emu
 from emulica.core.emulation import Request
+from emulica.core.properties import SetupMatrix
 
 EMULATE_UNTIL = 250
 
@@ -61,7 +62,11 @@ def get_model(a, b):
     emu.PushObserver(model, "observer2", "ev2", holder = h2)
     emu.CreateAct(model, "create1", h1)
     sp = emu.SpaceAct(model, "space1")
-    sp['setup'].default_time = 1 
+    assert isinstance(sp, emu.SpaceAct)
+    setup_mat = sp["setup"]
+    assert setup_mat is not None
+    assert type(setup_mat) is SetupMatrix
+    setup_mat.default_time = 1 
     sp.add_program('p1', "rng.expovariate("+str(b)+")", {'source':h1, 'destination':h2})
     model.register_control(ControlCreate, 'run', (model, a))
     model.register_control(ControlSpace)

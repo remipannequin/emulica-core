@@ -15,6 +15,8 @@
 
 import logging
 
+import pytest
+
 from emulica.core import set_up_logging
 
 set_up_logging(logging.ERROR)
@@ -126,7 +128,9 @@ class ControlCell:
             ##déchargement
             yield sp.request_socket.put(Request("transporter", "move", params={"program":'unload'}))
 
-def get_model():
+
+@pytest.fixture
+def model():
     model = Model()
     
     submodel = Model(parent = model, name = "cell", path = 'cell.emu')
@@ -162,33 +166,24 @@ def register_control(model):
     model.register_control(ControlDispose)
     return model
 
-class TestSim15:
-    """
-    In this very simple example, we create the mot simple model possible:
-    a create actuator put some product in a holder. These product trigger 
-    a dispose actuator thanks to a product observer on the holder.
-    """
-        
-    def test_ModelCreate(self):
-        get_model()
 
-    def test_Start(self):
-        model = get_model()
-        model.emulate(until = EMULATE_UNTIL)
 
-    def test_RunResults(self):
-        model = get_model()
-        model.emulate(until = EMULATE_UNTIL)
-        result_product = [(pid, p.shape_history, 
-                       p.space_history, 
-                       p.create_time, 
-                       p.dispose_time) for (pid, p) in model.products.items()]
-        tr = model.get_module("cell.transporter")
-        ma = model.get_module("cell.machine")
-        assert tr
-        assert ma
-        result_resource = [tr.trace, ma.trace]
-        assert result_product ==  EXP_RESULT_PRODUCT
-        assert result_resource ==  EXP_RESULT_RESOURCE
+def test_Start(model):
+    model.emulate(until = EMULATE_UNTIL)
+
+
+def test_RunResults(model):
+    model.emulate(until = EMULATE_UNTIL)
+    result_product = [(pid, p.shape_history, 
+                    p.space_history, 
+                    p.create_time, 
+                    p.dispose_time) for (pid, p) in model.products.items()]
+    tr = model.get_module("cell.transporter")
+    ma = model.get_module("cell.machine")
+    assert tr
+    assert ma
+    result_resource = [tr.trace, ma.trace]
+    assert result_product ==  EXP_RESULT_PRODUCT
+    assert result_resource ==  EXP_RESULT_RESOURCE
 
 

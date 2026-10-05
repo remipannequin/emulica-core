@@ -27,12 +27,13 @@ set_up_logging(logging.ERROR)
 import emulica.core.emulation as emu
 
 EXP_RESULT = [
-    (1, [], [(0, "holder1")], 0, 4),
+    (1, [], [(0,  "holder1")],  0,  4),
     (2, [], [(10, "holder1")], 10, 14),
     (3, [], [(20, "holder1")], 20, 24),
     (4, [], [(30, "holder1")], 30, 34),
     (5, [], [(40, "holder1")], 40, 44),
 ]
+
 
 EMULATE_UNTIL = 100
 

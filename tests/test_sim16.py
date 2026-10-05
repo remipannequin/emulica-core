@@ -19,6 +19,8 @@
 
 import logging
 
+import pytest
+
 from emulica.core import set_up_logging
 
 set_up_logging(logging.ERROR)
@@ -140,38 +142,34 @@ def create_submodel(parent, name, delay):
     model.properties['delay'] = delay
 
 
-def get_model():
+@pytest.fixture
+def model():
     model = Model()
     create_submodel(model, "cell", 10)
     source = model.get_module("cell.source")
     CreateAct(model, "create", source)
     sink = model.get_module("cell.sink")
     DisposeAct(model, "dispose", sink)
+    assert sink is not None
+    assert type(sink) is Holder
     PushObserver(model, "obsSink", "sink-ready", holder = sink)
     model.register_control(ControlCreate)
     model.register_control(ControlDispose)
     return model
 
 
+def test_Start(model):
+    model.emulate(until = EMULATE_UNTIL)
 
-class TestSim16:
 
-    def test_ModelCreate(self):
-        get_model()
-
-    def test_Start(self):
-        model = get_model()
-        model.emulate(until = EMULATE_UNTIL)
-
-    def test_RunResults(self):
-        model = get_model()
-        model.emulate(until = EMULATE_UNTIL)
-        result_product = [(pid, 
-                       p.shape_history, 
-                       p.space_history,
-                       p.create_time, 
-                       p.dispose_time) for (pid, p) in model.products.items()]
-        result_resource = [model.get_module("cell.transporter").trace, model.get_module("cell.machine").trace]
-        assert result_product ==  EXP_RESULT_PRODUCT
-        assert result_resource ==  EXP_RESULT_RESOURCE
+def test_RunResults(model):
+    model.emulate(until = EMULATE_UNTIL)
+    result_product = [(pid, 
+                    p.shape_history, 
+                    p.space_history,
+                    p.create_time, 
+                    p.dispose_time) for (pid, p) in model.products.items()]
+    result_resource = [model.get_module("cell.transporter").trace, model.get_module("cell.machine").trace]
+    assert result_product ==  EXP_RESULT_PRODUCT
+    assert result_resource ==  EXP_RESULT_RESOURCE
 
