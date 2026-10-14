@@ -24,6 +24,7 @@ from simpy.events import AnyOf
 
 from emulica.core import emulation as emu
 from emulica.core import set_up_logging
+from emulica.models import Cartridge, ObserveInside
 
 set_up_logging(logging.DEBUG)
 
@@ -51,120 +52,6 @@ The empty cartridges are unloaded to an output buffer
      output buffer                             
 
 """
-
-
-class Cartridge(emu.Product, emu.Holder):
-    """A cartridge is a product that contains other products (parts)"""
-
-    def __init__(self, model, crtdg_id):
-        emu.Product.__init__(self, model, pid=crtdg_id * 10, product_type="cartridge")
-        emu.Holder.__init__(
-            self, model, "cartridge_" + str(crtdg_id), capacity=9, speed=0
-        )
-        self.crtdg_id = crtdg_id
-
-    def init_content(self, n):
-        """Initialize the content of the cartridge with 4 products"""
-        emu.Holder.initialize(self)
-        p = [
-            emu.Product(self.model, pid=self.crtdg_id * 10 + i + 1, product_type="part")
-            for i in range(n)
-        ]
-        self.set_content(p)
-
-    @property
-    def components(self):
-        """the components of the cartridge are the parts inside"""
-        return {str(i): p for i, p in enumerate(self.get_products())}
-
-    @components.setter
-    def components(self, value):
-        """Silently ignore components setting"""
-
-    def disassemble(self, key=""):
-        """Always return the first product in the holder, regardless of the key"""
-        return self.fetch_product()
-
-
-class ObserveInside(emu.FirstProductLogic):
-    """Observe presence of the first product inside a cartridge"""
-
-    current_crtdg: Cartridge | None = None
-    internal_state: emu.HolderState | None = None
-
-    def trigger(self, product_list: emu.HolderState) -> bool:
-        """First check if there is a cartridge in the holder. If so call the
-        FirstProductLogic on it.
-        """
-        assert self.observer
-        # This can be called from observation of the holder of the cartridge,
-        # or from the cartridge itself
-        if self.internal_state and self.internal_state is product_list:
-            return super().trigger(product_list)
-        if product_list.is_first_ready():
-            crtdg = product_list.get_first()
-            # assert that crtdg is a Cartridge
-            assert type(crtdg) == Cartridge
-            # when we see it the first time, add self as observer
-            if self.observer not in crtdg.observers:
-                crtdg.observers.append(self.observer)
-                self.current_crtdg = crtdg
-                self.internal_state = crtdg.internal
-            return super().trigger(crtdg.internal)
-        else:
-            # remove self as observer of the gone cartridge
-            if self.current_crtdg and self.observer in self.current_crtdg.observers:
-                self.current_crtdg.observers.remove(self.observer)
-                self.current_crtdg = None
-                self.internal_state = None
-            return False
-
-    def is_gone(self, product_list: emu.HolderState) -> bool:
-        """True if product is done, or cartridge is gone"""
-        if product_list.is_first_ready():
-            crtdg = product_list.get_first()
-            # assert that crtdg is a Cartridge
-            assert type(crtdg) == Cartridge
-            return super().trigger(crtdg.internal)
-        else:
-            # remove self as observer of the gone cartridge
-            if self.current_crtdg and self.observer in self.current_crtdg.observers:
-                self.current_crtdg.observers.remove(self.observer)
-                self.current_crtdg = None
-            return True
-
-    def response(self, product_list: emu.HolderState) -> emu.Report:
-        # This can be called from observation of the holder of the cartridge,
-        # or from the cartridge itself
-        if self.internal_state and self.internal_state is product_list:
-            return super().response(product_list)
-        if product_list.is_first_ready():
-            crtdg = product_list.get_first()
-            # assert that crtdg is a Cartridge
-            assert type(crtdg) == Cartridge
-            return super().response(crtdg.internal)
-        else:
-            return super().response(product_list)
-
-    def next_observation_delay(
-        self, product_list: emu.HolderState, speed: float, capacity: float, auto=False
-    ) -> float:
-        # This can be called from observation of the holder of the cartridge,
-        # or from the cartridge itself
-        if self.internal_state and self.internal_state is product_list:
-            return super().next_observation_delay(product_list, speed, capacity, auto)
-        if product_list.is_first_ready():
-            crtdg = product_list.get_first()
-            # assert that crtdg is a Cartridge
-            assert type(crtdg) == Cartridge
-            return super().next_observation_delay(
-                crtdg.internal,
-                crtdg.properties.get("speed", 0),
-                crtdg.properties.get("capacity", 0),
-                auto,
-            )
-        return super().next_observation_delay(product_list, speed, capacity, auto)
-
 
 class MyCell(emu.Model):
     def __init__(self):
@@ -227,8 +114,8 @@ class MyCell(emu.Model):
     def control_create(self, crtdg_num, part_num):
         assert self.create.request_socket
         for i in range(crtdg_num):
-            crtdg = Cartridge(self, i + 1)
-            crtdg.init_content(part_num)
+            crtdg = Cartridge(self, product_id=(i + 1)*10, product_type="cartridge", name=f"Cartridge_{i+1}")
+            crtdg.init_content(part_num, base_pid=(i + 1) * 10, product_type="part")
             rq = emu.Request("creater", "create", params={"productInstance": crtdg})
             yield self.create.request_socket.put(rq)
 
