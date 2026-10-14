@@ -21,6 +21,8 @@ Create -> holder -> space -> holder
 
 import logging
 
+import pytest
+
 from emulica.core import set_up_logging
 
 set_up_logging(logging.ERROR)
@@ -124,7 +126,8 @@ class ControlMachine:
             yield sp.request_socket.put(Request("transporter", "move", params={"program":'unload'}))
 
 
-def get_model():
+@pytest.fixture
+def model():
     model = Model()
     source = Holder(model, "source")
     sink = Holder(model, "sink")
