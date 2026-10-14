@@ -1282,7 +1282,11 @@ class CreateAct(Actuator):
     """
 
     produce_keyword: ClassVar[str] = "create"
-    request_params: ClassVar[list[str]] = ["productType", "productID", "productInstance"]
+    request_params: ClassVar[list[str]] = [
+        "productType",
+        "productID",
+        "productInstance",
+    ]
 
     def __init__(self, model, name, destination=None):
         Actuator.__init__(self, model, name, self.CreateProcess)
@@ -1343,7 +1347,9 @@ class CreateAct(Actuator):
                     prod_type = "defaulType"
                 if "productInstance" in request_cmd.how:
                     prod = request_cmd.how["productInstance"]
-                    assert isinstance(prod, Product), "the productInstance must be a subtype of Product"
+                    assert isinstance(
+                        prod, Product
+                    ), "the productInstance must be a subtype of Product"
                 else:
                     prod = Product(module.model, pid, prod_type)
                 module.quantity_created += 1
@@ -2391,7 +2397,9 @@ class Holder(Module):
             obs.update(self.internal)
             now = self.model.current_time()
             delay = obs.logic.next_observation_delay(
-                self.internal, self.properties.get("speed", 0), self.properties.get("capacity", 0)
+                self.internal,
+                self.properties.get("speed", 0),
+                self.properties.get("capacity", 0),
             )
             logger.info(
                 _(
@@ -2541,7 +2549,7 @@ class ObservationLogic(ABC):
 
     @abstractmethod
     def next_observation_delay(
-        self, product_list: HolderState, speed: float, capacity: float, auto = False
+        self, product_list: HolderState, speed: float, capacity: float, auto=False
     ) -> float:
         """called when the state of the holder change (product added or removed).
         Compute the delay for the next observation event (when the observer needs to be
@@ -2821,7 +2829,7 @@ class PushObserver(Module):
                         module.product_list,
                         module.holder.properties["speed"],
                         module.holder.properties["capacity"],
-                        auto=True
+                        auto=True,
                     )
                     if delay >= 0:
                         self.reactivate(delay)
