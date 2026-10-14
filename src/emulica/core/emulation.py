@@ -2905,8 +2905,8 @@ class MeasurementObserver(Actuator):
     def initialize(self):
         """Make a module ready to be simulated"""
         Module.initialize(self)
-        # self.process = self.ModuleProcess(sim=self.get_sim())
-        # self.get_sim().process(self.process.run(self))
+        self.process = self.MeasurementProcess(sim=self.get_sim())
+        self.get_sim().process(self.process.run(self))
 
     class MeasurementProcess(ModuleProcess):
         def __init__(self, sim):
