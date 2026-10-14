@@ -46,3 +46,6 @@ commands = [
 markers = [
     "slow: mark test as slow", 
 ]
+
+[tool.black]
+target-version = ["py314"]
