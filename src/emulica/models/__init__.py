@@ -15,9 +15,12 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from emulica.core import emulation as emu
 
 """This package contains modelling constructs that may be reused."""
+
 
 class Cartridge(emu.Product, emu.Holder):
     """A cartridge is a product that is also a Holder. It can contains other products"""
@@ -34,19 +37,38 @@ class Cartridge(emu.Product, emu.Holder):
         emu.Product.__init__(self, model, pid=product_id, product_type=product_type)
         if not name:
             name = f"Cartridge{product_id}"
-        emu.Holder.__init__(
-            self, model, name, capacity=capacity, speed=speed
-        )
+        emu.Holder.__init__(self, model, name, capacity=capacity, speed=speed)
         self.crtdg_id = product_id
 
-    def init_content(self, n, base_pid=0, product_type="default_type"):
+    def init_content(
+        self,
+        n,
+        base_pid=0,
+        product_type="default_type",
+        init_properties: list[dict[str, Any]] | dict[str, Any] | None = None,
+    ):
         """Initialize the content of the cartridge with new products."""
+        if init_properties is None:
+            properties = [{}] * n
+            
+        else:
+            if isinstance(init_properties, dict):
+                properties = [init_properties] * n
+            elif len(init_properties) != n:
+                raise ValueError("Length of properties list must match n")
+            else:
+                properties = init_properties
+        assert properties is not None
         emu.Holder.initialize(self)
-        p = [
-            emu.Product(self.model, pid=base_pid + i + 1, product_type=product_type)
-            for i in range(n)
-        ]
-        self.set_content(p)
+        prod = []
+        for i in range(n):
+            if base_pid == 0:
+                p = emu.Product(self.model, product_type=product_type)
+            else:
+                p = emu.Product(self.model, pid=base_pid + i + 1, product_type=product_type)
+            p.properties.update(properties[i])
+            prod.append(p)
+        self.set_content(prod)
 
     @property
     def components(self):
