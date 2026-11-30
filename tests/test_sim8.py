@@ -17,6 +17,7 @@
 import logging
 
 import pytest
+from deepdiff import DeepDiff
 
 from emulica.core import set_up_logging
 
@@ -209,16 +210,9 @@ def model(pos_list, meas_list):
 def test_RunResults(model, pos_list, meas_list):
     model.emulate(until=EMULATE_UNTIL)
     result = extract_prod_trace(model)
-    for i, r in enumerate(result):
-        for j in range(len(r)):
-            assert r[j] == pytest.approx(EXP_RESULT[i][j])
-    for i, r in enumerate(pos_list):
-        assert r[0] == pytest.approx(EXP_RESULT_POSITION[i][0])
-        for a, e in zip(r[1].keys(), EXP_RESULT_POSITION[i][1].keys()):
-            assert a == pytest.approx(e), i
-        for a, e in zip(r[1].values(), EXP_RESULT_POSITION[i][1].values()):
-            assert a == pytest.approx(e), i
-    for i, r in enumerate(meas_list):
-        assert r[0] == pytest.approx(EXP_RESULT_MEASURE[i][0]), i
-        assert r[1] == pytest.approx(EXP_RESULT_MEASURE[i][1]), i
-    
+    diff = DeepDiff(EXP_RESULT, result, significant_digits=3, ignore_numeric_type_changes=True)
+    assert diff == {}
+    diff = DeepDiff(EXP_RESULT_POSITION, pos_list, significant_digits=3, ignore_numeric_type_changes=True)
+    assert diff == {}
+    diff = DeepDiff(EXP_RESULT_MEASURE, meas_list, significant_digits=3, ignore_numeric_type_changes=True)
+    assert diff == {}

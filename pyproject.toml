@@ -37,7 +37,7 @@ requires = ["tox>=4.19"]
 env_list = ["py39","py310", "py311", "py312", "py313", "py314"]
 
 [tool.tox.env_run_base]
-deps = ["pytest", "emulica[TCP]"]
+deps = ["pytest", "emulica[TCP]", "deepdiff"]
 commands = [
     ["pytest", "-m", "not slow"]
 ]
