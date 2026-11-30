@@ -149,7 +149,7 @@ class Module:
         """Make a module ready to be simulated"""
         self.report_socket = simpy.Store(env=self.get_sim())
         self.request_socket = simpy.FilterStore(env=self.get_sim())
-        self.accept_observer = True
+        self.client_nb = 0
         self.__multiplier = None
 
     def rename(self, new_name: str):
@@ -170,16 +170,18 @@ class Module:
             self.model.modules[self.name] = self
             self.emit("name-changed", self.name, self)
 
-    def create_report_socket(self, multiple_observation=False):
+    def create_report_socket(self, multiple_observation=True):
         """Create a new Store object in which reports from the module will be put
         Each client should call this method once, and re-use the created object
         during the simulation. If more than one client observe this module, an
-        EventMultiplier is activated.
+        EventMultiplier is activated (i.e. multiple_observation should be set to True).
+        Otherwise, if several clients wait on a get on the report socket, only one
+        will get the report, and the others will stay blocked.
 
         Arguments:
             multiple_observation
                 If True, an EventMultiplier is created, which may slow down
-                simulation a bit (default = False)
+                simulation a bit (default = True)
 
         Returns:
             a Store that will contain future Report messages
@@ -188,15 +190,15 @@ class Module:
             EmulicaError, if this method is called several time without
             multiple_observation set to True
         """
-        if not self.accept_observer:
+        if not multiple_observation and self.client_nb > 0:
             raise EmulicaError(
                 self,
                 _(
                     "A new request_socket must be created, but there is already one, and the multiple_observation parameter was not set to True"
                 ),
             )
+        self.client_nb += 1
         if not multiple_observation:
-            self.accept_observer = False
             return self.report_socket
         else:
             if self.__multiplier is None:
@@ -1099,7 +1101,7 @@ class Actuator(Module):
         if self.must_interrupt:
             self.action.interrupt()
 
-    def add_program(self, name, delay, prog_transform=None, prog_resources=None):
+    def add_program(self, name, delay, prog_transform=None, prog_resources: list[Resource] | None= None):
         """Add a program to the actuator's program_table.
         If the actuator is a createAct or a DisposeAct, that don't have program
         tables, an exception is risen.
@@ -1109,6 +1111,7 @@ class Actuator(Module):
         """
         if prog_resources is None:
             prog_resources = []
+        assert self.properties
         if "program_table" in self.properties:
             self.properties["program_table"].add_program(
                 name, delay, prog_transform, prog_resources
@@ -1353,7 +1356,7 @@ class CreateAct(Actuator):
                 else:
                     prod = Product(module.model, pid, prod_type)
                 module.quantity_created += 1
-                module.emit(Module.STATE_CHANGE_SIGNAL, prod_type)
+                module.emit(Module.STATE_CHANGE_SIGNAL, prod.product_type)
                 # Set physical properties of the product
                 for prop, value in module.properties["product_prop"].items():
                     prod[prop] = value
@@ -2026,6 +2029,8 @@ class AssembleAct(Actuator):
             program = module.properties["program_table"][module.program]
             source = program.transform["source"]
             source_rq = source.lock.request()
+            # TODO: if source_rq is the same as holder_rq, we have a deadlock.
+            
             yield source_rq
             assemblee = source.fetch_product()
             assemblee.record_position(module.properties["holder"].fullname())
@@ -3118,6 +3123,7 @@ def wait_idle(report_socket: simpy.Store) -> Generator[simpy.Event, Report, None
 
 
 def execute(model: Model, name: str, operation, prog):
+    """Execute a program on an actuator"""
     m = model.modules[name]
     rp = m.create_report_socket(multiple_observation=True)
     q = Request(name, operation, params={"program": prog})
