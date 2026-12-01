@@ -13,15 +13,22 @@
 # You should have received a copy of the GNU General Public License along
 # with this program.  If not, see <http://www.gnu.org/licenses/>.
 ### END LICENSE
+
 """
 This module contain classes related to the creation, management and displaying of
 properties in emulica.
 """
 
+from __future__ import annotations
+
 import logging
-from typing import Callable, ClassVar
+from collections.abc import Iterator
+from typing import TYPE_CHECKING, Any, Callable, ClassVar
 
 from emulica.core import emulation
+
+if TYPE_CHECKING:
+    from emulica.core.emulation import Module, Product
 
 logger = logging.getLogger("emulica.properties")
 
@@ -63,11 +70,11 @@ class Registry(dict):
     Classes:
         Registry -- a dict of properties, with dsiplay information
         SetupMatrix -- Models setup (transtion between programs), and associated time
-        Program -- Models actions done by actuators
+        Program -- Models actions done by actuatorssfp.Station_{{i+1}}-mode-entry
         Display -- display information for properties
     """
 
-    def __init__(self, owner, rng):
+    def __init__(self, owner: Module, rng):
         """Create a new Registry, where properties can be stored.
 
         Arguments:
@@ -82,35 +89,37 @@ class Registry(dict):
         self.__ordered_display = []
         self.auto_eval = set()
 
-    def __getitem__(self, name):
+    def __getitem__(self, name: str) -> Any:
         """Return the property (unevaluated), or the evaluated value
-        if the property has been marqued.
+        if the property has been marqued (as auto_eval).
         """
         if name in self.auto_eval:
             return self.evaluate(name)
         return dict.__getitem__(self, name)
 
-    def __setitem__(self, name, value):
+    def __setitem__(self, name: str, value: Any) -> None:
         """call the method of the underling dict, and trigger the modules
         property changed signal."""
         dict.__setitem__(self, name, value)
         self.notify_owner(name)
 
-    def notify_owner(self, prop_name):
+    def notify_owner(self, prop_name: str):
         """Notify owner or parent of property change"""
         if "emit" in dir(self.owner):
             self.owner.emit(
                 emulation.Module.PROPERTIES_CHANGE_SIGNAL, prop_name, self.owner
             )
 
-    def set_auto_eval(self, name, auto_eval=True):
+    def set_auto_eval(self, name: str, auto_eval: bool = True) -> None:
         """Mark the property 'name' to be automatically evaluated"""
         if auto_eval:
             self.auto_eval.add(name)
         else:
             self.auto_eval.remove(name)
 
-    def add_with_display(self, name, display_type, value=None, display_name=None):
+    def add_with_display(
+        self, name: str, display_type: int, value=None, display_name: str | None = None
+    ) -> None:
         """Add a new property and set its display. If value is not specified or None,
         it is instancied from the default_value dict in class Display. If display_name
         is not specified or None, it take avlue name.
@@ -125,7 +134,7 @@ class Registry(dict):
         """
         if value is None:
             if "program_keyword" in dir(self.owner):
-                schema = self.owner.program_keyword
+                schema = self.owner.program_keyword # type: ignore
             else:
                 schema = []
             value = Display.default_value[display_type](
@@ -137,7 +146,7 @@ class Registry(dict):
         self.__ordered_display.append(name)
         self.displays[name] = display
 
-    def set_display(self, name, display):
+    def set_display(self, name: str, display: Display):
         """Set the display of the property designed by 'name'.
 
         Arguments:
@@ -148,7 +157,7 @@ class Registry(dict):
         if not display in self.__ordered_display:
             self.__ordered_display.append(name)
 
-    def get_display(self, name):
+    def get_display(self, name: str) -> Display:
         """Get the display of the property designed by name.
 
         Arguments:
@@ -160,7 +169,7 @@ class Registry(dict):
         """
         return self.displays[name]
 
-    def displayables(self):
+    def displayables(self) -> list[tuple[str, float | str, Display]]:
         """return a list of (name, value, display) tuple of all the properties
         that have a display set."""
         result = []
@@ -168,18 +177,22 @@ class Registry(dict):
             result.append((name, self[name], self.displays[name]))
         return result
 
-    def evaluate(self, name, product=None):
-        """Resolve reference to other properties, and return the value."""
-        return self.eval_expression(self.get(name), product)
+    def evaluate(self, name: str, product: Product | None = None) -> float:
+        """Resolve reference to other properties, and return the value.
+        If the specified name does not exists, 0.0 is returned. If the property is a
+        string, it is evaluated in the context of the given product."""
+        return self.eval_expression(self.get(name, 0.0), product)
 
-    def eval_and_set(self, name, value, product=None):
+    def eval_and_set(self, name: str, value: float| str, product: Product | None=None) -> None:
         """Evaluate value in the context of product, and set the result as prop
         name.
         Exemple product.properties.eval_and_set('mass', 'self['mass'] / 2')
         """
         self[name] = self.eval_expression(value, product)
 
-    def eval_expression(self, expr, product=None):
+    def eval_expression(
+        self, expr: float | str, product: Product | None = None
+    ) -> float:
         """Evaluate expression expr"""
         if type(expr) == str:
             context = {}
@@ -193,6 +206,12 @@ class Registry(dict):
             result = eval(expr, globals(), context)
         else:
             result = expr
+        assert type(result) in (
+            int,
+            float,
+        ), _(
+            "expression {0} evaluated to {1} of type {2}"
+        ).format(expr, result, type(result))
         return result
 
 
@@ -208,7 +227,12 @@ class SetupMatrix:
         default_time -- default setup time when no setup data have been found
     """
 
-    def __init__(self, prop_registry, default_time=0, parent_prop_name="setup"):
+    def __init__(
+        self,
+        prop_registry: Registry,
+        default_time: float = 0,
+        parent_prop_name: str = "setup",
+    ):
         """Create a new instance of SetupMatrix
 
         Arguments:
@@ -222,7 +246,7 @@ class SetupMatrix:
         self.__dest_default = {}
         self.__dest_prog = {}
 
-    def add(self, initial_prog, final_prog, setup_time):
+    def add(self, initial_prog: str, final_prog: str, setup_time: float | str) -> None:
         """Add a new element in the matrix.
 
         Arguments:
@@ -235,12 +259,12 @@ class SetupMatrix:
         self.__dest_prog[final_prog][initial_prog] = setup_time
         self.registry.notify_owner(self.parent_prop_name)
 
-    def add_final(self, final_prog, setup_time):
+    def add_final(self, final_prog: str, setup_time: float | str) -> None:
         """Add a new column in the setup matrix : ie a setup that
         depends only on the final program."""
         self.__dest_default[final_prog] = setup_time
 
-    def remove(self, initial_prog, final_prog):
+    def remove(self, initial_prog: str, final_prog: str) -> None:
         """Remove an element in the setup matrix
 
         Attributes:
@@ -253,8 +277,13 @@ class SetupMatrix:
         self.registry.notify_owner(self.parent_prop_name)
 
     def modify(
-        self, initial_prog, final_prog, new_initial=None, new_final=None, new_time=None
-    ):
+        self,
+        initial_prog: str,
+        final_prog: str,
+        new_initial: str | None = None,
+        new_final: str | None = None,
+        new_time: float | str | None = None,
+    ) -> None:
         """Change an entry in the setup matrix. If the change create a conflict..."""
         # TODO: check for duplicate keys
         time = self.__dest_prog[final_prog][initial_prog]
@@ -282,7 +311,7 @@ class SetupMatrix:
             self.__dest_prog[final_prog][initial_prog] = new_time
         self.registry.notify_owner(self.parent_prop_name)
 
-    def get(self, initial_prog, final_prog):
+    def get(self, initial_prog: str, final_prog: str) -> float:
         """Get setup time. if initial or final element desn't exist in
         the matrix, the default value is returned.
 
@@ -306,13 +335,13 @@ class SetupMatrix:
             expr = self.default_time
         return self.registry.eval_expression(expr)
 
-    def items(self):
+    def items(self) -> Iterator[tuple[str, str, float]]:
         """Return a list of tuple of the form (initial, final, delay)"""
         for final, time_elt in self.__dest_prog.items():
             for initial, delay in time_elt.items():
                 yield (initial, final, delay)
 
-    def __len__(self):
+    def __len__(self) -> int:
         """Return the number of elements in the matrix (ie the number of setups)"""
         result = 0
         for d in self.__dest_prog.values():
@@ -397,7 +426,7 @@ class Program:
                     a float, int, or an expression calling random or rng)
     """
 
-    def __init__(self, prop_registry, time=0.0, resources=None):
+    def __init__(self, prop_registry: Registry, time: float = 0.0, resources=None):
         """Create a new instance of a Program
 
         Arguments:
@@ -424,13 +453,13 @@ class Program:
         class DumbProduct:
             """used to test whether expression evauatio would work."""
 
-            def __getitem__(self, value):
+            def __getitem__(self, _value):
                 return 1
 
         product = DumbProduct()
         try:
-            eval_value = self.registry.eval_expression(self.time_law, product)
-        except:
+            eval_value = self.registry.eval_expression(self.time_law, product) # type: ignore
+        except:  # noqa: E722
             logger.exception(
                 _("could not evaluate expression {0}").format(self.time_law)
             )

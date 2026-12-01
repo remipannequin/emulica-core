@@ -317,7 +317,7 @@ class EmulationWriter:
 
 class EmulationParser:
     """This class can be used to get an Emulation Model from an xml file."""
-    def __init__(self, string, model = None, parent = None, name = 'main', path = None):
+    def __init__(self, string, model: Model = None, parent: Model = None, name = 'main', path: str | None = None):
         """Create a new instance of a emuML.EmulationParser. When the object is 
         created, the string is parsed, and submodels list is built. Beware: the
         submodels files are opened at this stage ! If the model argument is 
@@ -382,14 +382,14 @@ class EmulationParser:
         self.load_submodels()
         #loads modules
         for mod_elt in mod_root.findall("module"):
-            mod_type = mod_elt.get("type")
+            mod_type = mod_elt.get("type", "Module")
             name = mod_elt.get("name")
             if name in self.model.modules:
                 new_name = mod_type+str(len(self.model.modules))
                 self.renaming[name] = new_name
-                logger.warning("renaming module: " + name + " to: "+new_name)
+                logger.warning(f"renaming module: {name} to: {new_name}")
                 name = new_name
-            logger.info("creating module: " + name + " of type: "+mod_type)
+            logger.info(f"creating module: {name} of type: {mod_type}")
             mod_class = getattr(emulation, mod_type)
             mod = mod_class(self.model, name)
             mod_list.append(mod)
@@ -416,11 +416,14 @@ class EmulationParser:
         #load submodel properties
         for submodel_elt in mod_root.findall('submodel'):
             submodel = self.model.get_module(submodel_elt.get('name'))
-            for prop_elt in submodel_elt.findall('property'):
-                name = prop_elt.get('name')
-                value = self.parse_child_as_value(submodel.properties, name, prop_elt)
-                #print "property {0} = {1}".format(name, value)
-                submodel.properties[name] = value
+            if submodel is not None:
+                for prop_elt in submodel_elt.findall('property'):
+                    name = prop_elt.get('name')
+                    if name is None:
+                        raise ValueError("missing required name attribute for property")
+                    value = self.parse_child_as_value(submodel.properties, name, prop_elt)
+                    #print "property {0} = {1}".format(name, value)
+                    submodel.properties[name] = value
         return mod_list
 
     def parse_child_as_value(self, props, root_prop_name, element):
@@ -637,18 +640,17 @@ def parse_request(message):
         EmuMLError -- if the request doesn't respects schema
         
     """
-    from xml.etree.ElementTree import fromstring
+    from xml.etree.ElementTree import XML, ParseError
     try:
-        root = fromstring(message)
-    except Exception as message:
-        raise EmuMLError(message)
-    attributes = {}
+        root = XML(message)
+    except ParseError as exp:
+        raise EmuMLError(exp)
     elt = root.find('who')
-    if elt == None: 
+    if elt == None or elt.text is None: 
         raise EmuMLError("request message does not specify who must execute it")
     who = elt.text
     elt = root.find('what')
-    if elt == None: 
+    if elt == None or elt.text is None: 
         raise EmuMLError("request message does not specify what to execute")
     what = elt.text
     rq = emulation.Request(who, what)
@@ -661,16 +663,16 @@ def parse_request(message):
                 value = e.text
             rq.how[e.attrib["name"]] = value
     elt = root.find("where")
-    if elt != None:
+    if elt != None and elt.text is not None:
         rq.where = elt.text
     elt = root.find("when")
-    if elt != None:
+    if elt != None and elt.text is not None:
         try:
             rq.when = float(elt.text)
         except ValueError:
             raise EmuMLError(f"'{elt.text}' could not be recognized as a date (float)")
     elt = root.find("why")
-    if elt != None:
+    if elt != None and elt.text is not None:
         rq.why = elt.text
     return rq
 
@@ -684,40 +686,41 @@ def parse_report(message):
         EmuMLError -- if the request doesn't respects schema
         
     """
-    from xml.etree.ElementTree import fromstring
+    from xml.etree.ElementTree import XML, ParseError
     try:
-        root = fromstring(message)
-    except Exception as message:
-        raise EmuMLError(message)
-    attributes = {}
+        root = XML(message)
+    except ParseError as err:
+        raise EmuMLError(err)
     elt = root.find('who')
-    if elt == None: 
+    if elt == None or elt.text is None: 
         raise EmuMLError("request message does not specify who must execute it")
     who = elt.text
     elt = root.find('what')
-    if elt == None: 
+    if elt == None or elt.text is None: 
         raise EmuMLError("request message does not specify what to execute")
     what = elt.text
     rp = emulation.Report(who, what)
     elt = root.find("how")
-    if elt != None:
+    if elt != None and elt.text is not None:
         for e in elt.findall("element"):
+            if e.text is None:
+                continue
             try:
                 value = eval(e.text)
             except (SyntaxError, NameError):
                 value = e.text
             rp.how[e.attrib["name"]] = value
     elt = root.find("where")
-    if elt != None:
+    if elt != None and elt.text is not None:
         rp.where = elt.text
     elt = root.find("when")
-    if elt != None:
+    if elt != None and elt.text is not None:
         try:
             rp.when = float(elt.text)
         except ValueError:
             raise EmuMLError(f"'{elt.text}' could not be recognized as a date (float)")
     elt = root.find("why")
-    if elt != None:
+    if elt != None and elt.text is not None:
         rp.why = elt.text
     return rp
 
