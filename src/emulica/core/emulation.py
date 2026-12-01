@@ -58,10 +58,12 @@ import copy
 import logging
 import random
 from abc import ABC, abstractmethod
-from collections.abc import Generator
-from typing import ClassVar, Generic, TypeVar
+from collections.abc import Generator, Iterable
+from typing import Any, Callable, ClassVar, Generic, TypeVar
 
 import simpy
+from simpy.resources.resource import Release as _ResourceRelease
+from simpy.resources.resource import Request as _ResourceRequest
 
 from . import properties
 from .plot import Monitor
@@ -116,7 +118,7 @@ class Module:
     PROPERTIES_CHANGE_SIGNAL = "property-changed"
     NAME_CHANGE_SIGNAL = "name-changed"
 
-    def __init__(self, model, name):
+    def __init__(self, model: Model, name: str) -> None:
         """Create a new instance of Module."""
         self.model = model
         self.name = name
@@ -145,14 +147,14 @@ class Module:
         """
         return False
 
-    def initialize(self):
+    def initialize(self) -> None:
         """Make a module ready to be simulated"""
         self.report_socket = simpy.Store(env=self.get_sim())
         self.request_socket = simpy.FilterStore(env=self.get_sim())
         self.client_nb = 0
         self.__multiplier = None
 
-    def rename(self, new_name: str):
+    def rename(self, new_name: str) -> None:
         """Change the module's name.
         Raise:
             EmulicaError -- if the name is already used in the model
@@ -170,7 +172,9 @@ class Module:
             self.model.modules[self.name] = self
             self.emit("name-changed", self.name, self)
 
-    def create_report_socket(self, multiple_observation=True):
+    def create_report_socket(
+        self, multiple_observation: bool = True
+    ) -> simpy.Store | None:
         """Create a new Store object in which reports from the module will be put
         Each client should call this method once, and re-use the created object
         during the simulation. If more than one client observe this module, an
@@ -206,7 +210,7 @@ class Module:
                 self.get_sim().process(self.__multiplier.run())
             return self.__multiplier.create_client()
 
-    def attach_report_socket(self, socket):
+    def attach_report_socket(self, socket: simpy.Store) -> None:
         """Attach a Store object, in which report will be put.
 
         Arguments:
@@ -230,7 +234,9 @@ class Module:
             self.get_sim().process(self.__multiplier.run())
         self.__multiplier.attach_client(socket)
 
-    def connect(self, signal, handler, *args):
+    def connect(
+        self, signal: str, handler: Callable[..., Any], *args: Any
+    ) -> None:
         """Connect a handler with a signal. This method should be used by
         (graphical) user interfaces (Views in the MVC paradigm) of the module
         (model). When there is a change in the model, the update method is
@@ -243,7 +249,7 @@ class Module:
         """
         self.__listeners[signal][handler] = args
 
-    def emit(self, signal, *args):
+    def emit(self, signal: str, *args: Any) -> None:
         """Trigger a signal."""
         # TODO fix this...
         # to prevent bug when deepcopying modules
@@ -252,23 +258,23 @@ class Module:
         for handler, cb_args in self.__listeners[signal].items():
             handler(*(args + cb_args))
 
-    def register_signal(self, signal_name):
+    def register_signal(self, signal_name: str) -> None:
         """Register a new signal."""
         self.__listeners[signal_name] = {}
 
-    def __getitem__(self, name):
+    def __getitem__(self, name: str) -> Any:
         """Provide convenient access to the properties of the module."""
         return self.properties[name]
 
-    def __setitem__(self, name, value):
+    def __setitem__(self, name: str, value: Any) -> None:
         """Provide convenient access to the properties of the module."""
         self.properties[name] = value
 
-    def current_time(self):
+    def current_time(self) -> float:
         """Return the simulation current time, by queriying the model"""
         return self.model.current_time()
 
-    def get_sim(self):
+    def get_sim(self) -> simpy.Environment:
         """Return the SimPy.simulation object of this model"""
         return self.model.get_sim()
 
@@ -297,10 +303,10 @@ class Model(Module):
     def __init__(
         self,
         parent: Model | None = None,
-        name="main",
+        name: str = "main",
         path: str | None = None,
-        step=False,
-    ):
+        step: bool = False,
+    ) -> None:
         """Initialize the discrete-events simulation core, and activate all
         modules. if it is not specified, seeding is made from system time or
         from a random source.
@@ -334,7 +340,7 @@ class Model(Module):
             self.__next_pid = 1
             self.products: dict[int, Product] = {}
 
-    def module_list(self):
+    def module_list(self) -> list[Module]:
         """Return the list of modules in this model, and in its submodels"""
         l = []
         for mod in self.modules.values():
@@ -343,7 +349,7 @@ class Model(Module):
                 l.extend(mod.module_list())
         return l
 
-    def get_module(self, name) -> Module | None:
+    def get_module(self, name: str | None) -> Module | None:
         """Return a module belonging to this model, or to one of its submodels.
 
         Arguments:
@@ -374,7 +380,7 @@ class Model(Module):
             submodel = self.modules[names[0]]
             return submodel.get_module(names[1])
 
-    def has_module(self, name):
+    def has_module(self, name: str | None) -> bool:
         """Return True, if this module can be found in this model or in one of
         its submdel (i.e. get_module(name) found a module."""
         if name is None or not name:
@@ -396,11 +402,11 @@ class Model(Module):
             submodel = self.modules[names[0]]
             return submodel.has_module(names[1])
 
-    def is_model(self):
+    def is_model(self) -> bool:
         """Enable to distinguish between a model and a module."""
         return True
 
-    def apply_inputs(self):
+    def apply_inputs(self) -> None:
         """apply inputs list"""
         for name, (mod_name, prop_name) in self.inputs.items():
             # add a property in the module
@@ -415,13 +421,13 @@ class Model(Module):
 
     def emulate(
         self,
-        until,
-        rt=False,
-        callback=lambda: None,
-        step=1.0,
-        seed=None,
+        until: float,
+        rt: bool = False,
+        callback: Callable[[], Any] = lambda: None,
+        step: float = 1.0,
+        seed: int | None = None,
         rt_factor: float = 1.0,
-    ):
+    ) -> None:
         """Wrap SimPy simulate method. At the end of the simulation, trace are
         flushed.
 
@@ -474,7 +480,7 @@ class Model(Module):
             if p.is_active():
                 p.dispose()
 
-    def clear(self, rt=False, factor: float = 1.0):
+    def clear(self, rt: bool = False, factor: float = 1.0) -> None:
         """Clear the model."""
         # init of SimPy
         # if in real-time mode, initialize environment as
@@ -495,7 +501,7 @@ class Model(Module):
             if "initialize" in dir(mod):
                 mod.initialize()
 
-    def stop(self):
+    def stop(self) -> None:
         """Stop emulation / simulation"""
         if not self.is_main:
             raise EmulicaError(
@@ -509,7 +515,7 @@ class Model(Module):
         # stop simulation
         self.root_event.succeed()
 
-    def next_pid(self):
+    def next_pid(self) -> int:
         """Return the next available product ID (int)"""
         if self.is_main:
             pid = self.__next_pid
@@ -517,7 +523,12 @@ class Model(Module):
             return pid
         return self.model.next_pid()
 
-    def register_control(self, control_class, pem_name="run", pem_args=None):
+    def register_control(
+        self,
+        control_class: type,
+        pem_name: str = "run",
+        pem_args: Iterable[Any] | None = None,
+    ) -> None:
         """activate and register in the model a list of control Classes.
 
         Arguments:
@@ -528,12 +539,16 @@ class Model(Module):
         args = pem_args or (self,)
         self.control_classes.append((control_class, pem_name, args))
 
-    def register_control_function(self, pem, pem_args=None):
+    def register_control_function(
+        self,
+        pem: Callable[..., Any],
+        pem_args: Iterable[Any] | None = None,
+    ) -> None:
         """Register a process execution method in the model."""
         args = pem_args or (self,)
         self.control_func.append((pem, args))
 
-    def register_emulation_module(self, module):
+    def register_emulation_module(self, module: Any) -> None:
         """Register a module in the model. If the module is a (sub)model, call
         apply_input on it.
         Arguments:
@@ -560,7 +575,7 @@ class Model(Module):
         logger.debug(f"module {module.name} added to the model")
         self.emit("module-added", self, module)
 
-    def unregister_emulation_module(self, name):
+    def unregister_emulation_module(self, name: str) -> None:
         """Remove an emulation module from the model. If the module is not
         private, cascade unregister to submodels. If there is no modules of
         this name, do nothing.
@@ -574,7 +589,7 @@ class Model(Module):
             submodel = self.modules[names[0]]
             submodel.unregister_emulation_module(names[1])
 
-    def insert_request(self, request):
+    def insert_request(self, request: Request) -> None:
         """insert the request in the model"""
         if self.sim is None:
             raise EmulicaError(self, _("simulation environment is not initialized"))
@@ -591,7 +606,7 @@ class Model(Module):
         insert_process = Dispatcher()
         self.sim.process(insert_process.run(request, receiver))
 
-    def initialize(self):
+    def initialize(self) -> None:
         """Activate the control of the model, and initialize it as a module."""
         # initialize report and request queues by calling
         # Module.initialize(self)
@@ -615,10 +630,10 @@ class Model(Module):
             self.get_sim().process(pem(*args))
             self.control_system.append(pem)
 
-    def new_report_socket(self):
+    def new_report_socket(self) -> simpy.Store:
         return simpy.Store(self.get_sim())
 
-    def current_time(self):
+    def current_time(self) -> float:
         if self.is_main:
             if self.sim is None:
                 logger.warning("no simulation instance")
@@ -636,12 +651,12 @@ class Model(Module):
         else:
             return self.model.get_sim()
 
-    def clone(self):
+    def clone(self) -> None:
         """Return a clone of this model"""
         _clone = Model()
         # TODO
 
-    def top_level(self):
+    def top_level(self) -> Model:
         if self.is_main:
             return self
         else:
@@ -654,7 +669,7 @@ class EventMultiplier:
     Report from a module.
     """
 
-    def __init__(self, sim, source_socket):
+    def __init__(    self, sim: simpy.Environment, source_socket: Any) -> None:
         """Create a new instance of a EventMultiplier.
         Arguments:
             source_socket -- the source of event that must be multiplied
@@ -663,7 +678,7 @@ class EventMultiplier:
         self.source = source_socket
         self.clients = []
 
-    def run(self):
+    def run(self) -> Generator[simpy.Event, Report, None]:
         """Process Execution Method"""
         while True:
             ev = yield self.source.get()
@@ -671,7 +686,7 @@ class EventMultiplier:
                 new_ev = copy.copy(ev)
                 yield client.put(new_ev)
 
-    def create_client(self):
+    def create_client(self) -> simpy.Store:
         """Add a client to the event multiplier.
         Returns:
             a new Store where event will be put
@@ -680,7 +695,7 @@ class EventMultiplier:
         self.clients.append(client)
         return client
 
-    def attach_client(self, client):
+    def attach_client(self, client: simpy.Store) -> None:
         """Add a client to the event multiplier.
 
         Arguments:
@@ -712,7 +727,9 @@ class Product:
     done on the component.
     """
 
-    def __init__(self, model: Model, pid=0, product_type="defaultType"):
+    def __init__(
+        self, model: Model, pid: int = 0, product_type: str = "defaultType"
+    ) -> None:
         """Create a new product with its product identifier given from
         parameter 'pid', and its type from parameter 'product_type'
         If 'pid' as already been given to another product or is defaulted,
@@ -753,7 +770,7 @@ class Product:
             )
         )
 
-    def record_position(self, space):
+    def record_position(self, space: str) -> None:
         """
         Add a new element in the trajectory (a list of (date, position)
         tupples) of this product. Date is obtained using now(). This
@@ -767,7 +784,9 @@ class Product:
         for child in self.components.values():
             child.record_position(space)
 
-    def record_transformation(self, start, end, actuator, program):
+    def record_transformation(
+        self, start: float, end: float, actuator: str, program: str
+    ) -> None:
         """
         Add a new element in the list of morphological transformations
         (a list of (date, actuator, program) tupples) of this product.
@@ -782,7 +801,7 @@ class Product:
         for child in self.components.values():
             child.record_transformation(start, end, actuator, program)
 
-    def dispose(self):
+    def dispose(self) -> None:
         """
         Dispose this product: dispose time is set to current time.
         """
@@ -803,7 +822,7 @@ class Product:
                 ).format(pid=self.pid, time=self.model.current_time())
             )
 
-    def assemble(self, component, actuator, key=""):
+    def assemble(self, component: Product, actuator: str, key: str = "") -> None:
         """
         Aggregate another product (the 'component') with this one, if parameter
         'key' is specified, it can be used to find back the component (e.g. in
@@ -823,7 +842,7 @@ class Product:
         else:
             self.components[head].assemble(component, actuator, remain)
 
-    def disassemble(self, key=""):
+    def disassemble(self, key: str = "") -> Product:
         """Disagregate a composite product. Return a component by its key. If no
         key are specified, the component with the bigest key is returned (LIFO
         order).
@@ -851,18 +870,18 @@ class Product:
             del self.components[head]
             return component
 
-    def __getitem__(self, name):
+    def __getitem__(self, name: str) -> Any:
         """Provide convenient access to the properties of the module."""
         return self.properties[name]
 
-    def __setitem__(self, name, value):
+    def __setitem__(self, name: str, value: Any) -> None:
         """Provide convenient access to the properties of the module."""
         self.properties[name] = value
 
-    def is_active(self):
+    def is_active(self) -> bool:
         return self.__active
 
-    def all_components(self):
+    def all_components(self) -> list[Product]:
         """Return a list of all products that have the current product as ancestor."""
         result = []
         for c in self.components.values():
@@ -887,8 +906,14 @@ class Request:
     """
 
     def __init__(
-        self, actor, action, location=None, date=None, comment="", params=None
-    ):
+        self,
+        actor: str,
+        action: str,
+        location: str | None = None,
+        date: float | None = None,
+        comment: str = "",
+        params: dict[str, Any] | None = None,
+    ) -> None:
         """
         Create a new instance of a Request
 
@@ -910,7 +935,7 @@ class Request:
         self.what = action
         self.when = date
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         """Return a human-readable string representation of a Request"""
         s = _("Request {what} to {who} at t={when}").format(
             what=self.what, who=self.who, when=self.when
@@ -926,7 +951,7 @@ class Request:
             return f"{s} ({', '.join(opt_param)})"
         return s
 
-    def __eq__(self, other):
+    def __eq__(self, other: object) -> bool:
         """Test whether two reports or request are equals.
         They are considered equals if all their field are.
         """
@@ -952,8 +977,14 @@ class Report:
     """
 
     def __init__(
-        self, source, event, location=None, date=None, comment="", params=None
-    ):
+        self,
+        source: str,
+        event: str | None,
+        location: str | None = None,
+        date: float | None = None,
+        comment: str = "",
+        params: dict[str, Any] | None = None,
+    ) -> None:
         """Create a new instance of a Request
         Arguments:
             source -- the module that emit the report (who)
@@ -970,7 +1001,7 @@ class Report:
         self.how = params or {}
         self.why = comment
 
-    def __eq__(self, other):
+    def __eq__(self, other: object) -> bool:
         """Test whether two reports or request are equals.
         They are considered equals if all their field are.
         """
@@ -979,7 +1010,7 @@ class Report:
                 return False
         return True
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         """Return a human-readable string representation of a Report"""
         s = _("Report {what} from {who} at t={when}").format(
             what=self.what, who=self.who, when=self.when
@@ -1002,20 +1033,20 @@ class Resource(Module):
     shared amongs other program.
     """
 
-    def __init__(self, model, name):
+    def __init__(self, model: Model, name: str) -> None:
         Module.__init__(self, model, name)
         model.register_emulation_module(self)
 
-    def initialize(self):
+    def initialize(self) -> None:
         """Make a module ready to be simulated"""
         Module.initialize(self)
         # SimPy resource underlying this
         self.__resource = simpy.Resource(env=self.get_sim(), capacity=1)
 
-    def request(self):
+    def request(self) -> _ResourceRequest:
         return self.__resource.request()
 
-    def release(self, request):
+    def release(self, request: _ResourceRequest) -> _ResourceRelease:
         return self.__resource.release(request)
 
 
@@ -1026,7 +1057,7 @@ class ModuleProcess(ABC, Generic[T]):
     """Abstract base class from the actual process execution objects, used by
     all actuators."""
 
-    def __init__(self, sim):
+    def __init__(self, sim: simpy.Environment) -> None:
         self.env = sim
 
     @abstractmethod
@@ -1044,7 +1075,12 @@ class Actuator(Module):
         performance_ratio -- a positive float that represent the performance ratio
     """
 
-    def __init__(self, model: Model, name: str, module_proc_class: type[ModuleProcess]):
+    def __init__(
+        self,
+        model: Model,
+        name: str,
+        module_proc_class: type[ModuleProcess],
+    ) -> None:
         """Create an Actuator."""
         Module.__init__(self, model, name)
         self.trace = []
@@ -1053,7 +1089,7 @@ class Actuator(Module):
         self.must_interrupt = False
         self.process_class = module_proc_class
 
-    def record_begin(self, state):
+    def record_begin(self, state: str | None) -> None:
         """Record resource operation as a list of tupples
         (start, end, program). Program is the name of the program being
         executed, or 'setup' or 'failed'
@@ -1061,7 +1097,7 @@ class Actuator(Module):
         self.__rec.append((self.model.current_time(), state))
         self.emit(Module.STATE_CHANGE_SIGNAL, state)
 
-    def record_end(self, state=None):
+    def record_end(self, state: str | None = None) -> None:
         """Record the end of a state. If the optional parameter state is
         specified, the first record of this state is ended. If not specified,
         the first record of the stack is ended"""
@@ -1078,7 +1114,7 @@ class Actuator(Module):
         self.emit(Module.STATE_CHANGE_SIGNAL, "idle")
         # else : throw exception
 
-    def initialize(self):
+    def initialize(self) -> None:
         """Make a module ready to be simulated"""
         Module.initialize(self)
         # reset traces
@@ -1093,7 +1129,7 @@ class Actuator(Module):
         self.action = self.get_sim().process(self.process.run(self))
         self.emit(Module.STATE_CHANGE_SIGNAL, "idle")
 
-    def degrade(self, ratio, caller):
+    def degrade(self, ratio: float, caller: Module) -> None:
         """Degrade or restore performance of an actuator, by multipling its
         performance ratio by ratio. This method will check if the actuator is
         currently running, and if so, cancel it."""
@@ -1101,7 +1137,13 @@ class Actuator(Module):
         if self.must_interrupt:
             self.action.interrupt()
 
-    def add_program(self, name, delay, prog_transform=None, prog_resources: list[Resource] | None= None):
+    def add_program(
+        self,
+        name: str,
+        delay: float | str,
+        prog_transform: dict[str, Any] | None = None,
+        prog_resources: list[Resource] | None = None,
+    ) -> None:
         """Add a program to the actuator's program_table.
         If the actuator is a createAct or a DisposeAct, that don't have program
         tables, an exception is risen.
@@ -1127,11 +1169,11 @@ class Actuator(Module):
 class EmptyModule(Module):
     """Empty module. Just to be able to have an address, and get requests"""
 
-    def __init__(self, model, name):
+    def __init__(self, model: Model, name: str) -> None:
         Module.__init__(self, model, name)
         self.model.register_emulation_module(self)
 
-    def initialize(self):
+    def initialize(self) -> None:
         """Make a module ready to be simulated"""
         Module.initialize(self)
         # self.process = self.ModuleProcess(sim=self.get_sim())
@@ -1167,7 +1209,14 @@ class Failure(Module):
 
     request_params: ClassVar[list[str]] = []
 
-    def __init__(self, model, name, mtbf=None, mttr=None, actuators=None):
+    def __init__(
+        self,
+        model: Model,
+        name: str,
+        mtbf: float | str | None = None,
+        mttr: float | str | None = None,
+        actuators: list[Actuator] | None = None,
+    ) -> None:
         """Instanciate a new Failure object"""
         if actuators is None:
             actuators = []
@@ -1209,10 +1258,10 @@ class Failure(Module):
             value = self.properties["mttr"]
         return value
 
-    def add_actuator(self, actuator):
+    def add_actuator(self, actuator: Actuator) -> None:
         self.properties["process_list"].append(actuator)
 
-    def initialize(self):
+    def initialize(self) -> None:
         """Make a module ready to be simulated"""
         Module.initialize(self)
         self.process = self.ModuleProcess(sim=self.get_sim())
@@ -1220,10 +1269,10 @@ class Failure(Module):
 
     class ModuleProcess:
 
-        def __init__(self, sim):
+        def __init__(self, sim: simpy.Environment) -> None:
             self.env = sim
 
-        def run(self, module):
+        def run(self, module) -> Generator[simpy.Event, None, None]:
             """Process Excecution Method"""
             loop = True
             while loop:
@@ -1291,7 +1340,9 @@ class CreateAct(Actuator):
         "productInstance",
     ]
 
-    def __init__(self, model, name, destination=None):
+    def __init__(
+        self, model: Model, name: str, destination: Holder | None = None
+    ) -> None:
         Actuator.__init__(self, model, name, self.CreateProcess)
         self.properties.add_with_display(
             "destination", properties.Display.REFERENCE, destination, _("Destination")
@@ -1305,16 +1356,18 @@ class CreateAct(Actuator):
         self.quantity_created = 0
         self.model.register_emulation_module(self)
 
-    def initialize(self):
+    def initialize(self) -> None:
         """Reset the module attributes"""
         self.quantity_created = 0
         Actuator.initialize(self)
 
     class CreateProcess(ModuleProcess):
-        def __init__(self, sim):
+        def __init__(self, sim: simpy.Environment) -> None:
             self.env = sim
 
-        def run(self, module: CreateAct):
+        def run(
+            self, module: CreateAct
+        ) -> Generator[simpy.Event, Report | Request, None]:
             "Process Execution Method"
             if not module.request_socket and not module.report_socket:
                 raise EmulicaError(
@@ -1394,7 +1447,7 @@ class DisposeAct(Actuator):
     produce_keyword: ClassVar[str] = "dispose"
     request_params: ClassVar[list] = []
 
-    def __init__(self, model, name, source=None):
+    def __init__(self, model: Model, name: str, source: Holder | None = None) -> None:
         """instanciate a new Dispose actuator module"""
         Actuator.__init__(self, model, name, self.DisposeProcess)
         self.properties.add_with_display(
@@ -1403,10 +1456,12 @@ class DisposeAct(Actuator):
         self.model.register_emulation_module(self)
 
     class DisposeProcess(ModuleProcess):
-        def __init__(self, sim):
+        def __init__(self, sim: simpy.Environment) -> None:
             self.env = sim
 
-        def run(self, module):
+        def run(
+            self, module
+        ) -> Generator[simpy.Event, Report | Request, None]:
             """Process Execution Method"""
             if not module.report_socket or not module.request_socket:
                 raise EmulicaError(
@@ -1464,7 +1519,7 @@ class SpaceAct(Actuator):
     ]
     request_params: ClassVar[list[str]] = ["program"]
 
-    def __init__(self, model, name):
+    def __init__(self, model: Model, name: str) -> None:
         Actuator.__init__(self, model, name, self.SpaceProcess)
         self.properties.add_with_display(
             "program_table",
@@ -1484,10 +1539,12 @@ class SpaceAct(Actuator):
         self.model.register_emulation_module(self)
 
     class SpaceProcess(ModuleProcess):
-        def __init__(self, sim):
+        def __init__(self, sim: simpy.Environment) -> None:
             self.env = sim
 
-        def run(self, module: SpaceAct):
+        def run(
+            self, module
+        ) -> Generator[simpy.Event, Report | Request, None]:
             """Process Execution Method"""
             if not module.report_socket or not module.request_socket:
                 raise EmulicaError(
@@ -1660,7 +1717,7 @@ class ShapeAct(Actuator):
     ]
     request_params: ClassVar[list[str]] = ["program"]
 
-    def __init__(self, model, name, holder=None):
+    def __init__(self, model: Model, name: str, holder: Holder | None = None) -> None:
         Actuator.__init__(self, model, name, self.ShapeProcess)
         self.properties.add_with_display(
             "program_table",
@@ -1683,10 +1740,12 @@ class ShapeAct(Actuator):
         self.model.register_emulation_module(self)
 
     class ShapeProcess(ModuleProcess):
-        def __init__(self, sim):
+        def __init__(self, sim: simpy.Environment) -> None:
             self.env = sim
 
-        def run(self, module: ShapeAct):
+        def run(
+            self, module
+        ) -> Generator[simpy.Event, Report | Request, None]:
             """Process Execution Method"""
             if not module.report_socket or not module.request_socket:
                 raise EmulicaError(
@@ -1894,7 +1953,9 @@ class AssembleAct(Actuator):
     # be stored in a dictionary-like fashion
     request_params: ClassVar[list[str]] = ["program"]
 
-    def __init__(self, model, name, assy_holder=None):
+    def __init__(
+        self, model: Model, name: str, assy_holder: Holder | None = None
+    ) -> None:
         """instanciate a new Assemble actuator module"""
         Actuator.__init__(self, model, name, self.AssembleProcess)
         self.properties.add_with_display(
@@ -1918,10 +1979,12 @@ class AssembleAct(Actuator):
         self.model.register_emulation_module(self)
 
     class AssembleProcess(ModuleProcess):
-        def __init__(self, sim):
+        def __init__(self, sim: simpy.Environment) -> None:
             self.env = sim
 
-        def run(self, module: AssembleAct):
+        def run(
+            self, module
+        ) -> Generator[simpy.Event, Report | Request, None]:
             """Process Execution Method"""
             if not module.report_socket or not module.request_socket:
                 raise EmulicaError(
@@ -2119,7 +2182,9 @@ class DisassembleAct(Actuator):
     ]
     request_params: ClassVar[list[str]] = ["program"]
 
-    def __init__(self, model, name, unassy_holder=None):
+    def __init__(
+        self, model: Model, name: str, unassy_holder: Holder | None = None
+    ) -> None:
         """instanciate a new Disassemble Actuator module"""
         Actuator.__init__(self, model, name, self.DisassembleProcess)
         self.properties.add_with_display(
@@ -2143,10 +2208,12 @@ class DisassembleAct(Actuator):
         self.model.register_emulation_module(self)
 
     class DisassembleProcess(ModuleProcess):
-        def __init__(self, sim):
+        def __init__(self, sim: simpy.Environment) -> None:
             self.env = sim
 
-        def run(self, module: DisassembleAct):
+        def run(
+            self, module
+        ) -> Generator[simpy.Event, Report | Request, None]:
             """Process Execution Method"""
             if not module.report_socket or not module.request_socket:
                 raise EmulicaError(
@@ -2299,7 +2366,9 @@ class Holder(Module):
         speed -- Holder speed (0 means inifinite speed)
     """
 
-    def __init__(self, model, name, speed=0, capacity=0):
+    def __init__(
+        self, model: Model, name: str, speed: float = 0, capacity: int = 0
+    ) -> None:
         Module.__init__(self, model, name)
         self.observers: list[PushObserver] = []
         self.properties.add_with_display(
@@ -2311,7 +2380,7 @@ class Holder(Module):
         self.model.register_emulation_module(self)
         self.internal = HolderState(self)
 
-    def initialize(self):
+    def initialize(self) -> None:
         """Make a module ready to be simulated"""
         Module.initialize(self)
         self.monitor = Monitor(env=self.get_sim())
@@ -2320,7 +2389,7 @@ class Holder(Module):
         self.emit(Module.PROPERTIES_CHANGE_SIGNAL, "holder")
         self.emit(Module.STATE_CHANGE_SIGNAL, len(self.internal))
 
-    def set_content(self, products: list[Product]):
+    def set_content(self, products: list[Product]) -> None:
         """Set products as the content of the holder.
         this should be called before emulation start.
         Arguments:
@@ -2328,7 +2397,9 @@ class Holder(Module):
         """
         self.internal.set_content(products)
 
-    def put_product(self, product: Product):
+    def put_product(
+        self, product: Product
+    ) -> Generator[simpy.Event, Any, None]:
         """Insert a product at the tail of the queue.
 
         Arguments:
@@ -2382,7 +2453,7 @@ class Holder(Module):
         self.__notif_observers()
         return prod
 
-    def get_products(self):
+    def get_products(self) -> list[Product]:
         """Return the list of products in the holder (without removing them).
 
         Returns:
@@ -2427,7 +2498,7 @@ class HolderState:
 
     """
 
-    def __init__(self, parent):
+    def __init__(self, parent: Module) -> None:
         # __last_time is the time when position in __products have been computed
         self.__last_time = 0
         # __phy_pos the physical position of the products in the HState
@@ -2453,7 +2524,7 @@ class HolderState:
             res.append((self.__phy_pos[i], self.__prod[i]))
         return res
 
-    def update_positions(self):
+    def update_positions(self) -> None:
         """
         Update position in the __phy_pos list according to speed
         set __last_date to current time.
@@ -2472,7 +2543,7 @@ class HolderState:
             block = new_position + 1
         self.__last_time = self.__parent.current_time()
 
-    def append(self, product: Product):
+    def append(self, product: Product) -> None:
         if self.__parent["capacity"] != 0:
             initial_pos = self.__parent["capacity"] - 1
         else:
@@ -2481,7 +2552,7 @@ class HolderState:
         self.__prod.append(product)
         self.update_positions()
 
-    def set_content(self, products: list[Product]):
+    def set_content(self, products: list[Product]) -> None:
         for pos, p in enumerate(products):
             self.__phy_pos.append(pos)
             self.__prod.append(p)
@@ -2502,7 +2573,7 @@ class HolderState:
         self.update_positions()
         return product
 
-    def __len__(self):
+    def __len__(self) -> int:
         """Return the current number of product in the holder"""
         return len(self.__prod)
 
@@ -2522,7 +2593,7 @@ class HolderState:
         """Return the physical position of the first product"""
         return self.__phy_pos[0]
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return (
             repr(self.__last_time)
             + repr(self.__phy_pos)
@@ -2533,7 +2604,7 @@ class HolderState:
 
 class ObservationLogic(ABC):
     @abstractmethod
-    def set_observer(self, observer: PushObserver):
+    def set_observer(self, observer: PushObserver) -> None:
         """Create a new Observation logic"""
 
     @abstractmethod
@@ -2554,7 +2625,11 @@ class ObservationLogic(ABC):
 
     @abstractmethod
     def next_observation_delay(
-        self, product_list: HolderState, speed: float, capacity: float, auto=False
+        self,
+        product_list: HolderState,
+        speed: float,
+        capacity: float,
+        auto: bool = False,
     ) -> float:
         """called when the state of the holder change (product added or removed).
         Compute the delay for the next observation event (when the observer needs to be
@@ -2577,11 +2652,11 @@ class FirstProductLogic(ObservationLogic):
             value.
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         self.__prod = None
         self.observer = None
 
-    def set_observer(self, observer):
+    def set_observer(self, observer: PushObserver) -> None:
         self.observer = observer
 
     def trigger(self, product_list: HolderState) -> bool:
@@ -2640,7 +2715,11 @@ class FirstProductLogic(ObservationLogic):
         return report
 
     def next_observation_delay(
-        self, product_list: HolderState, speed: float, capacity: float, auto=False
+        self,
+        product_list: HolderState,
+        speed: float,
+        capacity: float,
+        auto: bool = False,
     ) -> float:
         """Compute the delay that the first product take to reach
         the front of the holder. Delay is zero if the holder as no speed or capacity,
@@ -2675,15 +2754,15 @@ class PushObserver(Module):
 
     def __init__(
         self,
-        model,
-        name,
+        model: Model,
+        name: str,
         event_name: str | None = None,
         observe_type: bool = True,
         identify: bool = False,
         holder: Holder | None = None,
         observe_absence: bool = False,
         logic: ObservationLogic | None = None,
-    ):
+    ) -> None:
         """Create a new instance of an Observer
 
         Observers take a list of products as inputs (from a product Holder).
@@ -2714,7 +2793,7 @@ class PushObserver(Module):
             "holder", properties.Display.REFERENCE, holder, _("Holder")
         )
 
-        def prop_changed(prop, module):
+        def prop_changed(prop: str, module: PushObserver) -> None:
             if prop == "holder" and not module[prop] is None:
                 module[prop].observers.append(module)
 
@@ -2745,7 +2824,7 @@ class PushObserver(Module):
         self.product_list = HolderState(self)
         self.model.register_emulation_module(self)
 
-    def initialize(self):
+    def initialize(self) -> None:
         """Make a module ready to be simulated"""
         Module.initialize(self)
         self.process = self.InternalModuleProcess(sim=self.get_sim())
@@ -2753,7 +2832,7 @@ class PushObserver(Module):
 
     class InternalModuleProcess(ModuleProcess["PushObserver"]):
 
-        def __init__(self, sim):
+        def __init__(self, sim: simpy.Environment) -> None:
             self.env = sim
             self.__reactivate = self.env.event()
             self.reactivate_dates = []
@@ -2784,7 +2863,7 @@ class PushObserver(Module):
                 ).format(t=self.env.now, ev=self.__reactivate)
             )
 
-        def reactivate(self, delay):
+        def reactivate(self, delay: float) -> None:
             if delay == 0:
                 self.__reactivate_now()
             else:
@@ -2795,7 +2874,9 @@ class PushObserver(Module):
                 else:
                     logger.info("not adding reactivation: already running.")
 
-        def run(self, module: PushObserver):
+        def run(
+            self, module: PushObserver
+        ) -> Generator[simpy.Event, Report | Request | None, None]:
             """Process Execution Method for the observer."""
             assert module.report_socket
             # loops indefinitely
@@ -2851,7 +2932,7 @@ class PushObserver(Module):
                     _("t={t}: observator reactivated...").format(t=self.env.now)
                 )
 
-    def report_now(self):
+    def report_now(self) -> Generator[simpy.Event, None, None]:
         """Generate a report based on the current product queue"""
         assert self.report_socket
         if self.logic.trigger(self.product_list):
@@ -2859,7 +2940,7 @@ class PushObserver(Module):
             reports = self.logic.response(self.product_list)
             yield self.report_socket.put(reports)
 
-    def update(self, product_list):
+    def update(self, product_list: HolderState) -> None:
         """Update the internal product list.
         This method is called by the observed Holder before reactivating the
         module.
@@ -2888,7 +2969,13 @@ class MeasurementObserver(Actuator):
     ]
     request_params: ClassVar[list[str]] = ["program"]
 
-    def __init__(self, model, name, event_name=None, holder=None):
+    def __init__(
+        self,
+        model: Model,
+        name: str,
+        event_name: str | None = None,
+        holder: Holder | None = None,
+    ) -> None:
         """Create e new intance of a PullObserver"""
         Actuator.__init__(self, model, name, self.MeasurementProcess)
         self.properties.add_with_display(
@@ -2907,17 +2994,19 @@ class MeasurementObserver(Actuator):
         )
         self.model.register_emulation_module(self)
 
-    def initialize(self):
+    def initialize(self) -> None:
         """Make a module ready to be simulated"""
         Module.initialize(self)
         self.process = self.MeasurementProcess(sim=self.get_sim())
         self.get_sim().process(self.process.run(self))
 
     class MeasurementProcess(ModuleProcess):
-        def __init__(self, sim):
+        def __init__(self, sim: simpy.Environment) -> None:
             self.env = sim
 
-        def run(self, module: MeasurementObserver):
+        def run(
+            self, module: MeasurementObserver
+        ) -> Generator[simpy.Event, Any, None]:
             """Process Execution Method"""
             if not module.report_socket or not module.request_socket:
                 raise EmulicaError(
@@ -3016,14 +3105,14 @@ class PullObserver(Module):
 
         """
 
-        def __init__(self, observer):
+        def __init__(self, observer: PullObserver) -> None:
             """Create a new instance of a PositionLogic"""
             self.observer = observer
 
-        def trigger(self, product_list):
+        def trigger(self, product_list: HolderState) -> bool:
             return True
 
-        def response(self, product_list):
+        def response(self, product_list: HolderState) -> Report:
             """Return one report that give for each product its ID, type and
             position"""
             r = Report(
@@ -3041,7 +3130,13 @@ class PullObserver(Module):
             r.how["Type_by_position"] = type_by_position
             return r
 
-    def __init__(self, model, name, event_name=None, holder=None):
+    def __init__(
+        self,
+        model: Model,
+        name: str,
+        event_name: str | None = None,
+        holder: Holder | None = None,
+    ) -> None:
         """Create e new intance of a PullObserver"""
         Module.__init__(self, model, name)
         self.logic = PullObserver.PositionLogic(self)
@@ -3053,17 +3148,17 @@ class PullObserver(Module):
         )
         self.model.register_emulation_module(self)
 
-    def initialize(self):
+    def initialize(self) -> None:
         """Make a module ready to be simulated"""
         Module.initialize(self)
         self.process = self.ModuleProcess(sim=self.get_sim())
         self.get_sim().process(self.process.run(self))
 
     class ModuleProcess:
-        def __init__(self, sim):
+        def __init__(self, sim: simpy.Environment) -> None:
             self.env = sim
 
-        def run(self, module):
+        def run(self, module) -> Generator[simpy.Event, Any, None]:
             """Process Execution Method"""
             if module.properties["holder"] is None:
                 # TODO: raise exception
@@ -3092,7 +3187,12 @@ class EmulicaError(Exception):
         exception -- the error message
     """
 
-    def __init__(self, module, exception=None, err_time=None):
+    def __init__(
+        self,
+        module: Any,
+        exception: str | None = None,
+        err_time: float | None = None,
+    ) -> None:
         if exception:
             self.module = module
             self.err_time = err_time or module.model.current_time()
@@ -3122,7 +3222,9 @@ def wait_idle(report_socket: simpy.Store) -> Generator[simpy.Event, Report, None
         finished = event.what == "idle"
 
 
-def execute(model: Model, name: str, operation, prog):
+def execute(
+    model: Model, name: str, operation: str, prog: str
+) -> Generator[simpy.Event, Any, None]:
     """Execute a program on an actuator"""
     m = model.modules[name]
     rp = m.create_report_socket(multiple_observation=True)
