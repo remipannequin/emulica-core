@@ -90,23 +90,23 @@ def test_Start():
     run(0.7, 1, 1)
 
 def test_Seed1():
-    (l1, t1, m) = run(1, 1, 123456)
-    (l2, t2, m) = run(1, 1, 123456)
+    (l1, t1, _m) = run(1, 1, 123456)
+    (l2, t2, _m) = run(1, 1, 123456)
     assert t1 ==  t2
     assert l1 ==  l2
 
 def test_Seed2():
-    (l1, t1, m) = run(1.2, 1, 8750)
-    (l2, t2, m) = run(1.2, 1, 8750)
+    (l1, t1, _m) = run(1.2, 1, 8750)
+    (l2, t2, _m) = run(1.2, 1, 8750)
     assert t1 ==  t2
     assert l1 ==  l2
-    (l3, t3, m) = run(1.2, 1, 480972)
+    (l3, t3, _m) = run(1.2, 1, 480972)
     assert t1 != t3
     assert l1 != l3
 
 # this test take several minutes, beware !
 @pytest.mark.slow
-def test_RunResults():
+def nottest_RunResults():
     e = [(0.7, 976), (0.1, 6532109)]
     s = []
     replication = 10

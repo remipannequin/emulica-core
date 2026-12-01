@@ -18,7 +18,6 @@ import logging
 
 import pytest
 from helpers import extract_prod_trace
-from simpy.events import AnyOf
 
 from emulica.core import emulation as emu
 from emulica.core import set_up_logging
@@ -96,7 +95,7 @@ def control_transfer(model: emu.Model):
     assert tr
     assert obs_rp
     while True:
-        ev = yield obs_rp.get()
+        _ev = yield obs_rp.get()
         yield from emu.execute(
             model,
             "transfer",

@@ -211,6 +211,7 @@ def model():
     p_table.add_program("p3", 8)
     source = model.get_module("cell.source")
     assert source
+    assert type(source) == Holder
     CreateAct(model, "create", source)
     sink = model.get_module("cell.sink")
     assert sink

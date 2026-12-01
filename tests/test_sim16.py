@@ -147,8 +147,10 @@ def model():
     model = Model()
     create_submodel(model, "cell", 10)
     source = model.get_module("cell.source")
+    assert type(source) == Holder
     CreateAct(model, "create", source)
     sink = model.get_module("cell.sink")
+    assert type(sink) == Holder
     DisposeAct(model, "dispose", sink)
     assert sink is not None
     assert type(sink) is Holder

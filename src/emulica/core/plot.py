@@ -15,33 +15,37 @@
 ### END LICENSE
 
 
-
 """This module allow to create various charts from emulica results."""
 
+from __future__ import annotations
 
 import logging
 
 from matplotlib import cm, colors, figure, patches
 
-#import cairo
-#matplotlib.use('GTK3Cairo')
+# import cairo
+# matplotlib.use('GTK3Cairo')
 from matplotlib.backends.backend_pdf import FigureCanvas
 
-logger = logging.getLogger('emulica.plot')
+from emulica.core import EmulicaError
+
+logger = logging.getLogger("emulica.plot")
 
 import gettext
 import math
 
-gettext.textdomain('emulica')
+gettext.textdomain("emulica")
 _ = gettext.gettext
 
+
 class Monitor:
-    """ Collect time series of values
+    """Collect time series of values
     Attributes:
         env - the simulation runtime
         event_times - event times
         event_values - values
     """
+
     def __init__(self, env):
         """Create instance
         Parameters:
@@ -77,7 +81,7 @@ class Monitor:
         ext_time = self.event_times + [now]
         result = 0
         for i in range(len(self.event_times)):
-            result += self.event_values[i]*(ext_time[i+1] - ext_time[i])
+            result += self.event_values[i] * (ext_time[i + 1] - ext_time[i])
         return result / now
 
 
@@ -104,7 +108,7 @@ class HolderChart:
         cur_v = values[0]
         res_s.append(cur_v)
         res_t.append(times[0])
-        for (v, t) in zip(values[1:], times[1:]):
+        for v, t in zip(values[1:], times[1:]):
             res_s.append(cur_v)
             res_t.append(t)
             cur_v = v
@@ -118,13 +122,13 @@ class HolderChart:
     def add_serie(self, name, holder):
         """Add a line in the graph."""
         monitor = holder.monitor
-        #check whether there is actually some traces in the monitor
+        # check whether there is actually some traces in the monitor
         if not monitor:
-            raise Exception(_("no monitor on this holder."))
+            raise EmulicaError(_("no monitor on this holder."))
         times = monitor.tseries()
         values = monitor.yseries()
         self.t_end = monitor.env.now
-        (times, values) = self.process_trace(times, values)
+        times, values = self.process_trace(times, values)
         self.t_end = max(self.t_end, max(times) + 1)
         self.plot.set_ylabel(name)
         line = self.plot.plot(times, values, linewidth=1.0)
@@ -159,8 +163,11 @@ class ProductChart:
     """
     A gantt chart that focus on products
     """
-    def __init__(self, name=_("product life-cycle"), limit=50):
+
+    def __init__(self, name: str | None = None, limit=50):
         """Create a new instance of a ProductChart"""
+        if not name:
+            name = _("product chart")
         self.name = name
         self.limit = limit
         self.__fig = figure.Figure()
@@ -180,33 +187,41 @@ class ProductChart:
         space_tr = []
         i = -1
         for i in range(len(prod.space_history) - 1):
-            space_tr.append((prod.space_history[i][0],
-                             prod.space_history[i+1][0] - prod.space_history[i][0]))
+            space_tr.append(
+                (
+                    prod.space_history[i][0],
+                    prod.space_history[i + 1][0] - prod.space_history[i][0],
+                )
+            )
             space = prod.space_history[i][1]
             if not space in self.legend:
                 self.legend[space] = color_from_int(self.colormap, len(self.legend) + 1)
         i += 1
-        space_tr.append((prod.space_history[i][0], prod.dispose_time - prod.space_history[i][0]))
+        space_tr.append(
+            (prod.space_history[i][0], prod.dispose_time - prod.space_history[i][0])
+        )
         space = prod.space_history[i][1]
         if not space in self.legend:
             self.legend[space] = color_from_int(self.colormap, len(self.legend) + 1)
         y = len(self.rows) + 0.35
-        self.plot.broken_barh(space_tr,
-                              (y, 0.3),
-                              facecolors=[self.legend[s[1]] for s in prod.space_history])
-        #draw line and annotations for
+        self.plot.broken_barh(
+            space_tr,
+            (y, 0.3),
+            facecolors=[self.legend[s[1]] for s in prod.space_history],
+        )
+        # draw line and annotations for
         for shape_tr in prod.shape_history:
             self.plot.hlines([y + 0.35], [shape_tr[0]], [shape_tr[1]], lw=3)
             self.plot.text(shape_tr[0], y + 0.37, f"{shape_tr[2]}, {shape_tr[3]}")
-        #draw lines for create time and dispose time
-        self.plot.vlines([prod.create_time, prod.dispose_time], [y], [y+0.5], lw=3)
+        # draw lines for create time and dispose time
+        self.plot.vlines([prod.create_time, prod.dispose_time], [y], [y + 0.5], lw=3)
         self.rows.append(prod.pid)
 
     def __create_plot(self):
         """Create actual plot"""
         self.plot.set_ylim(0, len(self.rows))
-        self.plot.set_xlabel('time')
-        self.plot.set_yticks([i+0.5 for i in range(len(self.rows))])
+        self.plot.set_xlabel("time")
+        self.plot.set_yticks([i + 0.5 for i in range(len(self.rows))])
         self.plot.set_yticklabels(self.rows)
         self.plot.set_yticklabels(self.rows)
         self.plot.grid(True)
@@ -231,17 +246,17 @@ class Legend:
         """Create a new plot to display legend entries"""
         self.data = data
         self.__fig = figure.Figure()
-        self.plot = self.__fig.add_subplot(111, aspect='equal')
+        self.plot = self.__fig.add_subplot(111, aspect="equal")
         self.plot.set_axis_off()
 
     def __create_plot(self):
-        self.plot.set_ylim(0, len(self.data)*1.5)
+        self.plot.set_ylim(0, len(self.data) * 1.5)
         self.plot.set_xlim(0, 10)
-        
+
         for i, (t, c) in enumerate(self.data.items()):
-            rect = patches.Rectangle((0, i*1.5), 1, 1, edgecolor='black', facecolor=c)
+            rect = patches.Rectangle((0, i * 1.5), 1, 1, edgecolor="black", facecolor=c)
             self.plot.add_patch(rect)
-            self.plot.annotate(t, (2, i*1.5+0.3))
+            self.plot.annotate(t, (2, i * 1.5 + 0.3))
 
     def save(self, filename, size=(8, 4)):
         """save the chart in a file"""
@@ -266,18 +281,21 @@ class GanttChart:
         name -- the name of the graph
         plot -- the chart's plot
     """
-    def __init__(self, name=_("gantt chart")):
+
+    def __init__(self, name: str | None = None):
         """Create a new instance of a GanttChart
         Arguments:
             name -- The name of the chart (default="gantt chart")
             legend -- a dictionary of the form (entry: color_name)
         """
+        if name is None:
+            name = _("gantt chart")
         self.name = name
         self.__fig = figure.Figure()
-        #self.__fig.hold(False)
+        # self.__fig.hold(False)
         self.plot = self.__fig.add_subplot(111)
         self.rows = []
-        self.legend = {'setup': (0.4, 0.4, 0.4, 1), 'failure': (0, 0, 0, 0.5)}
+        self.legend = {"setup": (0.4, 0.4, 0.4, 1), "failure": (0, 0, 0, 0.5)}
         self.colormap = cm.ScalarMappable(cmap=cm.jet)
         self.colormap.set_clim(0, 10)
 
@@ -287,15 +305,17 @@ class GanttChart:
         condensed = []
         epsilon = pow(10, -6)
         if trace:
-            #remove failures from the list
+            # remove failures from the list
             for tr in trace:
                 p = tr[2]
-                if p == 'failure':
+                if p == "failure":
                     failures.append(tr)
             for tr in failures:
                 trace.remove(tr)
-            #condensate the rest
-            p = name+trace[0][2]#this is useful when different resources execute prog with the same name
+            # condensate the rest
+            p = (
+                name + trace[0][2]
+            )  # this is useful when different resources execute prog with the same name
             start = trace[0][0]
             end = trace[0][1]
             for tr in trace[1:]:
@@ -306,15 +326,15 @@ class GanttChart:
                 else:
                     condensed.append((start, end, p))
                     start = tr[0]
-                    p = name+tr[2]
+                    p = name + tr[2]
                     end = tr[1]
             condensed.append((float(start), float(end), p))
-            #add legend entries
-            for (start, end, p) in condensed:
+            # add legend entries
+            for start, end, p in condensed:
                 if not p in self.legend:
                     self.legend[p] = color_from_int(self.colormap, len(self.legend))
         else:
-            condensed.append((0, 0, 'failure'))
+            condensed.append((0, 0, "failure"))
             logger.warning(_("Adding an empty trace to gantt chart"))
         return (condensed, failures)
 
@@ -328,30 +348,32 @@ class GanttChart:
             module -- the module
         """
         trace = module.trace
-        #condensate the trace
-        (condensed, failures) = self.process_trace(name, trace)
-        #add to plot
-        y = 10*(len(self.rows)+1)
-        self.plot.broken_barh([(tr[0], tr[1] - tr[0]) for tr in condensed],
-                              (y, 6),
-                              color=[self.legend[tr[2]] for tr in condensed])
-        #add text on the bars
+        # condensate the trace
+        condensed, failures = self.process_trace(name, trace)
+        # add to plot
+        y = 10 * (len(self.rows) + 1)
+        self.plot.broken_barh(
+            [(tr[0], tr[1] - tr[0]) for tr in condensed],
+            (y, 6),
+            color=[self.legend[tr[2]] for tr in condensed],
+        )
+        # add text on the bars
         for tr in condensed:
-            if not ('setup' in tr[2] or 'failure' in tr[2]):
-                self.plot.text(tr[0], y + 7, tr[2][len(name):], va='bottom')
-        self.plot.broken_barh([(tr[0], tr[1] - tr[0]) for tr in failures],
-                              (y, 3),
-                              color='black')
-        self.plot.broken_barh([(tr[0], tr[1] - tr[0]) for tr in failures],
-                              (y+6, 3),
-                              color='black')
+            if not ("setup" in tr[2] or "failure" in tr[2]):
+                self.plot.text(tr[0], y + 7, tr[2][len(name) :], va="bottom")
+        self.plot.broken_barh(
+            [(tr[0], tr[1] - tr[0]) for tr in failures], (y, 3), color="black"
+        )
+        self.plot.broken_barh(
+            [(tr[0], tr[1] - tr[0]) for tr in failures], (y + 6, 3), color="black"
+        )
         self.rows.append(name)
 
     def __create_plot(self):
         """Create actual plot"""
         i = len(self.rows)
         self.plot.set_ylim(5, (i * 10) + 15)
-        self.plot.set_xlabel('time')
+        self.plot.set_xlabel("time")
         self.plot.set_yticks([(y + 1) * 10 + 5 for y in range(i)])
         self.plot.set_yticklabels(self.rows)
         self.plot.grid(True)
@@ -368,7 +390,7 @@ class GanttChart:
         """Return a cairo embeddable widget"""
         self.__create_plot()
         canvas = FigureCanvas(self.__fig)
-        #canvas.set_size_request(-1, 100 + 30 * len(self.rows))
+        # canvas.set_size_request(-1, 100 + 30 * len(self.rows))
         return canvas
 
 
@@ -379,10 +401,9 @@ def color_from_int(colormap, n):
     """
     seq = n % 10
     if seq > 10:
-        r = n//10
+        r = n // 10
         p = math.floor(math.log2(r))
-        shift = (2 * (r - pow(2, p)) + 1)/(pow(2, p + 1))
+        shift = (2 * (r - pow(2, p)) + 1) / (pow(2, p + 1))
     else:
         shift = 0
-    return colormap.to_rgba(seq+shift)
-
+    return colormap.to_rgba(seq + shift)

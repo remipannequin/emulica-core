@@ -153,8 +153,10 @@ def model():
     submodel.register_control(ControlCell)
     
     source = model.get_module("cell.source")
+    assert type(source) == Holder
     CreateAct(model, "create", source)
     sink = model.get_module("cell.sink")
+    assert type(sink) == Holder
     DisposeAct(model, "dispose", sink)
     PushObserver(model, "obsSink", "sink-ready", holder = sink)
     model.register_control(ControlCreate)

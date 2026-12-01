@@ -301,7 +301,7 @@ class EmulationProtocol(LineReceiver):
             self.sendLine(_("Another client is already connected: disconnecting..."))
             self.transport.loseConnection()
 
-    def connectionLost(self, reason = ""):
+    def connectionLost(self, reason=""):
         """a connection just closed: remove protocol from clients table"""
         if self in self.factory.clients:
             del self.factory.clients[self]

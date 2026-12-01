@@ -6,6 +6,7 @@ import logging
 from dataclasses import dataclass
 
 import pytest
+from helpers import ProductTrace, ResourceTrace
 
 from emulica.core import set_up_logging
 

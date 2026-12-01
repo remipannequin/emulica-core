@@ -15,9 +15,14 @@
 
 from __future__ import annotations
 
+import gettext
 from typing import Any
 
+import emulica.core
 from emulica.core import emulation as emu
+
+gettext.textdomain("emulica")
+_ = gettext.gettext
 
 """This package contains modelling constructs that may be reused."""
 
@@ -79,9 +84,17 @@ class Cartridge(emu.Product, emu.Holder):
     def components(self, value):
         """Silently ignore components setting"""
 
-    def disassemble(self, key=""):
+    def disassemble(self, key: str="") -> emu.Product:
         """Always return the first product in the holder, regardless of the key"""
-        return self.fetch_product()
+        result = self.fetch_product()
+        if result is None:
+            raise emulica.core.EmulicaError(
+                self.model,
+                _(
+                    "no component inside cartridge {crtdg_id}."
+                ).format(crtdg_id=self.crtdg_id),
+            )
+        return result
 
 
 class ObserveInside(emu.FirstProductLogic):

@@ -65,6 +65,8 @@ import simpy
 from simpy.resources.resource import Release as _ResourceRelease
 from simpy.resources.resource import Request as _ResourceRequest
 
+from emulica.core import EmulicaError
+
 from . import properties
 from .plot import Monitor
 
@@ -234,9 +236,7 @@ class Module:
             self.get_sim().process(self.__multiplier.run())
         self.__multiplier.attach_client(socket)
 
-    def connect(
-        self, signal: str, handler: Callable[..., Any], *args: Any
-    ) -> None:
+    def connect(self, signal: str, handler: Callable[..., Any], *args: Any) -> None:
         """Connect a handler with a signal. This method should be used by
         (graphical) user interfaces (Views in the MVC paradigm) of the module
         (model). When there is a change in the model, the update method is
@@ -669,7 +669,7 @@ class EventMultiplier:
     Report from a module.
     """
 
-    def __init__(    self, sim: simpy.Environment, source_socket: Any) -> None:
+    def __init__(self, sim: simpy.Environment, source_socket: Any) -> None:
         """Create a new instance of a EventMultiplier.
         Arguments:
             source_socket -- the source of event that must be multiplied
@@ -854,7 +854,7 @@ class Product:
             remain = None
 
         if head not in self.components:
-            # warning, requisted component does *not* exist
+            # warning, requested component does *not* exist
             raise EmulicaError(
                 self.model,
                 _(
@@ -1459,9 +1459,7 @@ class DisposeAct(Actuator):
         def __init__(self, sim: simpy.Environment) -> None:
             self.env = sim
 
-        def run(
-            self, module
-        ) -> Generator[simpy.Event, Report | Request, None]:
+        def run(self, module) -> Generator[simpy.Event, Report | Request, None]:
             """Process Execution Method"""
             if not module.report_socket or not module.request_socket:
                 raise EmulicaError(
@@ -1542,9 +1540,7 @@ class SpaceAct(Actuator):
         def __init__(self, sim: simpy.Environment) -> None:
             self.env = sim
 
-        def run(
-            self, module
-        ) -> Generator[simpy.Event, Report | Request, None]:
+        def run(self, module) -> Generator[simpy.Event, Report | Request, None]:
             """Process Execution Method"""
             if not module.report_socket or not module.request_socket:
                 raise EmulicaError(
@@ -1743,9 +1739,7 @@ class ShapeAct(Actuator):
         def __init__(self, sim: simpy.Environment) -> None:
             self.env = sim
 
-        def run(
-            self, module
-        ) -> Generator[simpy.Event, Report | Request, None]:
+        def run(self, module) -> Generator[simpy.Event, Report | Request, None]:
             """Process Execution Method"""
             if not module.report_socket or not module.request_socket:
                 raise EmulicaError(
@@ -1982,9 +1976,7 @@ class AssembleAct(Actuator):
         def __init__(self, sim: simpy.Environment) -> None:
             self.env = sim
 
-        def run(
-            self, module
-        ) -> Generator[simpy.Event, Report | Request, None]:
+        def run(self, module) -> Generator[simpy.Event, Report | Request, None]:
             """Process Execution Method"""
             if not module.report_socket or not module.request_socket:
                 raise EmulicaError(
@@ -2093,7 +2085,7 @@ class AssembleAct(Actuator):
             source = program.transform["source"]
             source_rq = source.lock.request()
             # TODO: if source_rq is the same as holder_rq, we have a deadlock.
-            
+
             yield source_rq
             assemblee = source.fetch_product()
             assemblee.record_position(module.properties["holder"].fullname())
@@ -2211,9 +2203,7 @@ class DisassembleAct(Actuator):
         def __init__(self, sim: simpy.Environment) -> None:
             self.env = sim
 
-        def run(
-            self, module
-        ) -> Generator[simpy.Event, Report | Request, None]:
+        def run(self, module) -> Generator[simpy.Event, Report | Request, None]:
             """Process Execution Method"""
             if not module.report_socket or not module.request_socket:
                 raise EmulicaError(
@@ -2397,9 +2387,7 @@ class Holder(Module):
         """
         self.internal.set_content(products)
 
-    def put_product(
-        self, product: Product
-    ) -> Generator[simpy.Event, Any, None]:
+    def put_product(self, product: Product) -> Generator[simpy.Event, Any, None]:
         """Insert a product at the tail of the queue.
 
         Arguments:
@@ -3004,9 +2992,7 @@ class MeasurementObserver(Actuator):
         def __init__(self, sim: simpy.Environment) -> None:
             self.env = sim
 
-        def run(
-            self, module: MeasurementObserver
-        ) -> Generator[simpy.Event, Any, None]:
+        def run(self, module: MeasurementObserver) -> Generator[simpy.Event, Any, None]:
             """Process Execution Method"""
             if not module.report_socket or not module.request_socket:
                 raise EmulicaError(
@@ -3175,37 +3161,6 @@ class PullObserver(Module):
                 reports = module.logic.response(product_list)
                 logger.info(_("t={0}: observation done!").format(now))
                 yield module.report_socket.put(reports)
-
-
-class EmulicaError(Exception):
-    """Exception in the Emulica module
-
-    Attributes:
-        module -- the module where the exception has been raised
-        time -- the time when the error was raised (default = None, then the
-            value of now() is used)
-        exception -- the error message
-    """
-
-    def __init__(
-        self,
-        module: Any,
-        exception: str | None = None,
-        err_time: float | None = None,
-    ) -> None:
-        if exception:
-            self.module = module
-            self.err_time = err_time or module.model.current_time()
-            self.exception = exception
-            Exception.__init__(
-                self,
-                _("""(module {name}, t={time}): {message}""").format(
-                    name=self.module.name, time=self.err_time, message=self.exception
-                ),
-            )
-        else:
-            # in this case, module is a string
-            Exception.__init__(self, module)
 
 
 # Control utilities

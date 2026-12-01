@@ -74,7 +74,7 @@ class Registry(dict):
         Display -- display information for properties
     """
 
-    def __init__(self, owner: Module, rng):
+    def __init__(self, owner: Module | Product, rng):
         """Create a new Registry, where properties can be stored.
 
         Arguments:
@@ -106,7 +106,7 @@ class Registry(dict):
     def notify_owner(self, prop_name: str):
         """Notify owner or parent of property change"""
         if "emit" in dir(self.owner):
-            self.owner.emit(
+            self.owner.emit(  # type: ignore
                 emulation.Module.PROPERTIES_CHANGE_SIGNAL, prop_name, self.owner
             )
 
@@ -134,7 +134,7 @@ class Registry(dict):
         """
         if value is None:
             if "program_keyword" in dir(self.owner):
-                schema = self.owner.program_keyword # type: ignore
+                schema = self.owner.program_keyword  # type: ignore
             else:
                 schema = []
             value = Display.default_value[display_type](
@@ -183,17 +183,18 @@ class Registry(dict):
         string, it is evaluated in the context of the given product."""
         return self.eval_expression(self.get(name, 0.0), product)
 
-    def eval_and_set(self, name: str, value: float| str, product: Product | None=None) -> None:
+    def eval_and_set(
+        self, name: str, value: float | str, product: Product | None = None
+    ) -> None:
         """Evaluate value in the context of product, and set the result as prop
         name.
         Exemple product.properties.eval_and_set('mass', 'self['mass'] / 2')
         """
         self[name] = self.eval_expression(value, product)
 
-    def eval_expression(
-        self, expr: float | str, product: Product | None = None
-    ) -> float:
-        """Evaluate expression expr"""
+    def eval_expression(self, expr: float | str, product: Product | None = None) -> Any:
+        """Evaluate expression expr, in the context of the given product. If expr is a
+        float, it is returned as is."""
         if type(expr) == str:
             context = {}
             context["rng"] = self.rng
@@ -206,12 +207,6 @@ class Registry(dict):
             result = eval(expr, globals(), context)
         else:
             result = expr
-        assert type(result) in (
-            int,
-            float,
-        ), _(
-            "expression {0} evaluated to {1} of type {2}"
-        ).format(expr, result, type(result))
         return result
 
 
@@ -458,7 +453,7 @@ class Program:
 
         product = DumbProduct()
         try:
-            eval_value = self.registry.eval_expression(self.time_law, product) # type: ignore
+            eval_value = self.registry.eval_expression(self.time_law, product)  # type: ignore
         except:  # noqa: E722
             logger.exception(
                 _("could not evaluate expression {0}").format(self.time_law)
