@@ -482,7 +482,7 @@ class EmulationParser:
             # TODO: get type and cast to type
             try:
                 return eval(element.text)
-            except NameError, AttributeError:
+            except (NameError, AttributeError):
                 return element.text
 
         elif element.tag == "value-list":
@@ -708,7 +708,7 @@ def parse_request(message):
         for e in elt.findall("element"):
             try:
                 value = e.text
-            except SyntaxError, NameError:
+            except (SyntaxError, NameError):
                 value = e.text
             rq.how[e.attrib["name"]] = value
     elt = root.find("where")
@@ -758,7 +758,7 @@ def parse_report(message):
                 continue
             try:
                 value = eval(e.text)
-            except SyntaxError, NameError:
+            except (SyntaxError, NameError):
                 value = e.text
             rp.how[e.attrib["name"]] = value
     elt = root.find("where")
